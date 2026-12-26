@@ -57,14 +57,14 @@ a { color:inherit; }
   <div class="card weather" id="weather"><p class="empty">Загрузка…</p></div>
 
   <h2>Шанс отмены занятий</h2>
-  <p class="dim">Расчёт сайта по прогнозу и критериям, не официальное решение</p>
+  <p class="dim">Расчёт сайта по прогнозу и критериям, не официальное решение. Крупная цифра посчитана по шкале Астаны, мелкая «по РК» — по критериям для всей Республики Казахстан.</p>
   <div class="card chances" id="chances"><p class="empty">Загрузка…</p></div>
   <details>
     <summary>Как считается</summary>
     <ul>
       <li>0–9 классы: от −25 °C при ветре 5 м/с и сильнее, от −30 °C при более слабом.</li>
       <li>0–11 классы: от −30 °C при ветре 5 м/с и сильнее, от −35 °C при более слабом.</li>
-      <li>Вторая цифра («по РК»): 0–9 классы от −29 / −30 °C, 0–11 классы от −30 / −33 °C.</li>
+      <li>«По РК» (Республика Казахстан): 0–9 классы от −29 / −30 °C, 0–11 классы от −30 / −33 °C.</li>
       <li>Казгидромет не публикует прогноз по часам. Взят его ночной минимум: к 7–8 утра обычно почти так же холодно.</li>
       <li>Погрешность прогноза принята за 2 °C на сегодня и растёт на 0,4 °C с каждым днём.</li>
       <li>Метель, гололёд и каникулы в расчёт не входят.</li>
@@ -90,11 +90,10 @@ const range = ([a, b], f = String) => a === b ? f(a) : f(a) + '…' + f(b);
 const deg = t => (t > 0 ? '+' : t < 0 ? '−' : '') + Math.abs(t);
 
 function dayCell(row, i, now) {
-  const c = el('div', 'day', i === 0 ? 'Сегодня' : i === 1 ? 'Завтра'
-    : day(row.date).toLocaleDateString('ru-RU', { weekday: 'long' }).replace(/^./, s => s.toUpperCase()));
+  const c = el('div', 'day', day(row.date).toLocaleDateString('ru-RU', { weekday: 'long' }).replace(/^./, s => s.toUpperCase()));
   let sub = longDate(row.date);
   if (i === 0 && now.slice(11, 13) >= '08') sub += ', утро прошло';
-  else if (row.sunday) sub += i < 2 ? ', воскресенье' : ', выходной';
+  else if (row.sunday) sub += ', выходной';
   c.append(el('small', '', sub));
   return c;
 }
