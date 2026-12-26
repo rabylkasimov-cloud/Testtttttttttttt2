@@ -1,0 +1,184 @@
+"""Логика без сети: разбор прогноза, шансы отмены, распознавание постов iKomek."""
+import math
+import re
+from datetime import date, timedelta
+from html import unescape
+from html.parser import HTMLParser
+
+# (порог °C при ветре 5+ м/с, порог °C при более слабом ветре)
+SCALES = {
+    "astana": {"0-9": (-25, -30), "0-11": (-30, -35)},  # шкала управления образования
+    "rk": {"0-9": (-29, -30), "0-11": (-30, -33)},      # обновлённые сводки по РК
+}
+STRONG_WIND = 5
+
+
+# ---------- прогноз Казгидромета ----------
+
+def _text(fragment):
+    return re.sub(r"\s+", " ", unescape(re.sub(r"<[^>]+>", " ", fragment))).strip()
+
+
+def parse_temp(s):
+    """'-13-15 °C' -> (-15, -13); '-2+1' -> (-2, 1); '3-5' -> (3, 5)."""
+    s = s.replace("−", "-").replace("–", "-").split("°")[0].split(",")[0]
+    parts = re.findall(r"([+-]?)\s*(\d+)", s)[:2]
+    if not parts:
+        return None
+    first_sign = -1 if parts[0][0] == "-" else 1
+    values = [first_sign * int(parts[0][1])]
+    if len(parts) == 2:
+        sign, num = parts[1]
+        # Во втором числе дефис служит и тире, и минусом: знак берём от первого.
+        values.append(int(num) if sign == "+" else first_sign * int(num))
+    return min(values), max(values)
+
+
+def parse_wind(s):
+    """'9-14, порывы 15 м/с' -> (9, 14)."""
+    nums = [int(n) for n in re.findall(r"\d+", s.split(",")[0])[:2]]
+    return (min(nums), max(nums)) if nums else None
+
+
+def parse_forecast(page):
+    """HTML страницы in_city_7_days -> {дата ISO: {...}} по ночному (утреннему) блоку."""
+    if "Город: Астана" not in _text(page):
+        raise ValueError("на странице Казгидромета нет прогноза для Астаны")
+    days = {}
+    for block in re.split(r'<div class="forecastPage-day">', page)[1:]:
+        d = re.search(r'forecastPage-day__date">\s*(\d\d)\.(\d\d)\.(\d{4})', block)
+        night = re.search(r"Ночью:(.*?)(?:День:|$)", block, re.S)
+        if not d or not night:
+            continue
+        body = night.group(1)
+        temp = re.search(r"<span>([^<]*°[^<]*)</span>", body)
+        wind = re.search(r"Скорость ветра:(.*?)м/с", body, re.S)
+        temp = parse_temp(unescape(temp.group(1))) if temp else None
+        wind = parse_wind(_text(wind.group(1))) if wind else None
+        if not temp or not wind:
+            continue
+        desc = re.search(r'forecastPage-day__stats">\s*<span>(.*?)</span>', body, re.S)
+        iso = date(int(d.group(3)), int(d.group(2)), int(d.group(1))).isoformat()
+        days[iso] = {"temp": temp, "wind": wind, "desc": _text(desc.group(1)) if desc else ""}
+    if not days:
+        raise ValueError("не удалось разобрать прогноз Казгидромета")
+    return days
+
+
+# ---------- шансы отмены ----------
+
+def chance(temp, wind, lead_days, thresholds):
+    """Вероятность (0..100), что утром выполнится критерий отмены.
+
+    Температура — нормальное распределение вокруг середины прогноза; погрешность
+    растёт от 2 °C (сегодня) на 0,4 °C в день. Ветер — любое целое из диапазона.
+    Величина погрешности — допущение этой модели, а не данные Казгидромета.
+    """
+    mean, sigma = sum(temp) / 2, 2 + 0.4 * lead_days
+    below = lambda t: 0.5 * (1 + math.erf((t - mean) / (sigma * math.sqrt(2))))
+    speeds = range(wind[0], wind[1] + 1)
+    strong = sum(v >= STRONG_WIND for v in speeds) / len(speeds)
+    return round(100 * (strong * below(thresholds[0]) + (1 - strong) * below(thresholds[1])))
+
+
+def build_week(forecast, today):
+    week = []
+    for lead in range(7):
+        d = today + timedelta(days=lead)
+        f = (forecast or {}).get(d.isoformat())
+        row = {"date": d.isoformat(), "sunday": d.weekday() == 6, "forecast": f, "chances": None}
+        if f:
+            row["chances"] = {
+                scale: {g: chance(f["temp"], f["wind"], lead, th) for g, th in groups.items()}
+                for scale, groups in SCALES.items()
+            }
+        week.append(row)
+    return week
+
+
+# ---------- посты iKomek ----------
+
+class _Images(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.items = []
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "img" and a.get("src") and a.get("alt"):
+            self.items.append({"src": a["src"], "caption": a["alt"].strip()})
+
+
+def parse_posts(dom):
+    p = _Images()
+    p.feed(dom)
+    posts = [i for i in p.items if "/t51.82787-19/" not in i["src"]
+             and not i["caption"].startswith(("Фото профиля", "ikomek109's profile"))]
+    if not posts:
+        raise ValueError("Instagram не показал посты iKomek")
+    return posts
+
+
+_SCHOOL = re.compile(r"школ|класс|колледж|мектеп|сынып", re.I)
+_LESSONS = re.compile(r"занят|уроки|сабақ|обучени|оқу", re.I)
+_CANCEL = re.compile(r"(?<!не )отмен(?:ен|ён|я[ею]т|или)|(?<!не )отменить|дистанцион|онлайн-формат"
+                     r"|сабақ\w*\s+(?:\w+\s+)?(?:болмайды|тоқтатыл)|қашықтан", re.I)
+_HELD = re.compile(r"не отмен|(?:штатном|обычном) режиме|сабақ\w*\s+(?:\w+\s+)?(?:болады|өтеді)", re.I)
+
+
+def classify(caption):
+    """'cancel' | 'held' | None"""
+    if not (_SCHOOL.search(caption) and _LESSONS.search(caption)):
+        return None
+    if _CANCEL.search(caption):
+        return "cancel"
+    return "held" if _HELD.search(caption) else None
+
+
+_MONTHS = ["январ|қаңтар", "феврал|ақпан", "март|наурыз", "апрел|сәуір", "ма[йя]|мамыр",
+           "июн|маусым", "июл|шілде", "август|тамыз", "сентябр|қыркүйек", "октябр|қазан",
+           "ноябр|қараша", "декабр|желтоқсан"]
+
+
+def find_dates(text, today):
+    """Даты из подписи; для «27–29 января» возвращаются все дни."""
+    found = set()
+
+    def add(day, month, year=None):
+        years = [year] if year else [today.year - 1, today.year, today.year + 1]
+        options = []
+        for y in years:
+            try:
+                options.append(date(y, month, day))
+            except ValueError:
+                pass
+        if options:
+            found.add(min(options, key=lambda d: abs((d - today).days)))
+
+    for i, names in enumerate(_MONTHS, 1):
+        rx = rf"(?<!\d)(\d{{1,2}})(?:\s*(?:-|–|—|по|и|мен)\s*(\d{{1,2}}))?\s+(?:{names})"
+        for m in re.finditer(rx, text, re.I):
+            a, b = int(m.group(1)), int(m.group(2) or m.group(1))
+            for day in range(a, b + 1) if a <= b else (a, b):
+                add(day, i)
+    for m in re.finditer(r"(?<![\d.])(\d{1,2})\.(\d{2})(?:\.(\d{4}))?(?![\d.]*\d)", text):
+        if 1 <= int(m.group(2)) <= 12:
+            add(int(m.group(1)), int(m.group(2)), int(m.group(3)) if m.group(3) else None)
+    return sorted(found)
+
+
+def official(posts, today):
+    """Посты об отмене, которые относятся к сегодня или будущим дням."""
+    result = []
+    for p in posts:
+        kind = classify(p["caption"])
+        if not kind:
+            continue
+        dates = find_dates(p["caption"], today)
+        if dates and dates[-1] < today:
+            continue
+        if not dates and (today - date.fromisoformat(p["first_seen"])).days > 1:
+            continue
+        result.append({"kind": kind, "caption": p["caption"], "image": p.get("image"),
+                       "dates": [d.isoformat() for d in dates if d >= today]})
+    return result

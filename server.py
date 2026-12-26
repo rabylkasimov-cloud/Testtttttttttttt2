@@ -1,0 +1,212 @@
+"""Сайт «Будет ли школа?» — Астана. Запуск: python server.py [--demo] [--port 8109]"""
+import argparse
+import hashlib
+import json
+import os
+import subprocess
+import tempfile
+import threading
+import time
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlparse
+
+import core
+
+ROOT = Path(__file__).parent
+DATA = ROOT / "data"
+MEDIA = DATA / "media"
+TZ = timezone(timedelta(hours=5))  # Астана
+FORECAST_URL = "https://www.kazhydromet.kz/ru/weather/in_city_7_days/20/347"
+INSTAGRAM_URL = "https://www.instagram.com/ikomek109/embed/"
+FORECAST_EVERY, POSTS_EVERY = 30 * 60, 15 * 60
+RETRY_AFTER = 5 * 60
+FORECAST_MAX_AGE = 12 * 3600  # старше — считаем, что актуальных данных нет
+UA = {"User-Agent": "Mozilla/5.0"}
+
+lock = threading.Lock()
+state = {
+    "forecast": {"value": None, "updated": 0, "failed": False},
+    "posts": {"value": [], "updated": 0, "failed": False},
+}
+
+
+def now():
+    return datetime.now(TZ)
+
+
+def download(url, limit=10_000_000):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=25) as r:
+        body = r.read(limit + 1)
+        if len(body) > limit:
+            raise ValueError("слишком большой ответ")
+        return body
+
+
+def fetch_forecast():
+    return core.parse_forecast(download(FORECAST_URL).decode("utf-8", "replace"))
+
+
+def find_browser():
+    for base in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"):
+        for tail in (r"Microsoft\Edge\Application\msedge.exe", r"Google\Chrome\Application\chrome.exe"):
+            p = Path(os.environ.get(base, ""), tail)
+            if p.is_file():
+                return str(p)
+    raise RuntimeError("не найден Edge или Chrome")
+
+
+def render(url):
+    """HTML страницы после работы скриптов: без них Instagram посты не отдаёт."""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        out = Path(tmp, "dom.html")
+        with out.open("wb") as f:
+            p = subprocess.Popen(
+                [find_browser(), "--headless=new", "--disable-gpu", "--no-first-run", "--lang=ru",
+                 f"--user-data-dir={tmp}\\profile", "--virtual-time-budget=15000",
+                 "--timeout=20000", "--dump-dom", url],
+                stdout=f, stderr=subprocess.DEVNULL)
+            try:
+                p.wait(timeout=45)
+            except subprocess.TimeoutExpired:
+                subprocess.run(["taskkill", "/T", "/F", "/PID", str(p.pid)], capture_output=True)
+                raise
+        return out.read_text("utf-8", "replace")
+
+
+def save_image(url):
+    """Ссылки Instagram протухают, поэтому картинку храним у себя."""
+    u = urlparse(url)
+    if u.scheme != "https" or not (u.hostname or "").endswith((".cdninstagram.com", ".fbcdn.net")):
+        raise ValueError("чужой адрес картинки")
+    name = hashlib.sha256(u.path.encode()).hexdigest()[:24] + ".jpg"
+    MEDIA.mkdir(parents=True, exist_ok=True)
+    if not (MEDIA / name).exists():
+        (MEDIA / name).write_bytes(download(url))
+    return "/media/" + name
+
+
+def fetch_posts():
+    """Новые посты об отмене добавляются к сохранённым: в embed видны только последние шесть."""
+    store = DATA / "posts.json"
+    known = json.loads(store.read_text("utf-8")) if store.exists() else {}
+    for post in core.parse_posts(render(INSTAGRAM_URL)):
+        key = urlparse(post["src"]).path
+        if not core.classify(post["caption"]):
+            continue
+        entry = known.setdefault(key, {"first_seen": now().date().isoformat()})
+        entry["caption"] = post["caption"]
+        if not entry.get("image"):
+            try:
+                entry["image"] = save_image(post["src"])
+            except Exception as e:
+                print("картинка не скачалась:", e, flush=True)
+    DATA.mkdir(exist_ok=True)
+    store.write_text(json.dumps(known, ensure_ascii=False, indent=1), "utf-8")
+    return list(known.values())
+
+
+def loop(name, fetch, every):
+    while True:
+        ok = False
+        try:
+            value = fetch()
+            with lock:
+                state[name] = {"value": value, "updated": time.time(), "failed": False}
+            ok = True
+        except Exception as e:
+            print(f"{name}: {type(e).__name__}: {e}", flush=True)
+            with lock:
+                state[name]["failed"] = True
+        time.sleep(every if ok else RETRY_AFTER)
+
+
+def stamp(ts):
+    return datetime.fromtimestamp(ts, TZ).isoformat(timespec="minutes") if ts else None
+
+
+def payload(demo=False):
+    today = now().date()
+    with lock:
+        f, p = dict(state["forecast"]), dict(state["posts"])
+    fresh = f["value"] if time.time() - f["updated"] < FORECAST_MAX_AGE else None
+    return {
+        "demo": demo,
+        "now": now().isoformat(timespec="minutes"),
+        "week": core.build_week(fresh, today),
+        "forecast": {"updated": stamp(f["updated"]), "failed": f["failed"]},
+        "official": core.official(p["value"], today),
+        "posts": {"updated": stamp(p["updated"]), "failed": p["failed"]},
+    }
+
+
+def load_demo():
+    """Выдуманные морозы и пост — чтобы увидеть, как выглядит отмена."""
+    today = now().date()
+    rows = [(-19, -17, 3, 8), (-32, -30, 3, 8), (-36, -34, 5, 10), (-29, -27, 9, 14), (-24, -22, 2, 4)]
+    tomorrow = today + timedelta(days=1)
+    state["forecast"].update(updated=time.time(), value={
+        (today + timedelta(days=i)).isoformat():
+            {"temp": (a, b), "wind": (c, d), "desc": "вымышленные данные"}
+        for i, (a, b, c, d) in enumerate(rows)})
+    state["posts"].update(updated=time.time(), value=[{
+        "first_seen": today.isoformat(), "image": "/demo.svg",
+        "caption": f"ПРИМЕР, не настоящий пост.\n\n{tomorrow:%d.%m.%Y} отменены занятия "
+                   "в первую смену для учащихся 0–9 классов."}])
+
+
+DEMO_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400"><rect width="400" height="400"
+fill="#26506b"/><g fill="#fff" font-family="sans-serif" text-anchor="middle"><text x="200" y="190"
+font-size="34">ПРИМЕР</text><text x="200" y="230" font-size="18">здесь будет фото из поста</text></g></svg>"""
+
+
+class Handler(BaseHTTPRequestHandler):
+    demo = False
+
+    def reply(self, body, kind, status=200):
+        body = body.encode() if isinstance(body, str) else body
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        path = urlparse(self.path).path
+        if path == "/":
+            return self.reply((ROOT / "index.html").read_bytes(), "text/html; charset=utf-8")
+        if path == "/api/data":
+            return self.reply(json.dumps(payload(self.demo), ensure_ascii=False), "application/json; charset=utf-8")
+        if path == "/demo.svg" and self.demo:
+            return self.reply(DEMO_SVG, "image/svg+xml")
+        if path.startswith("/media/"):
+            f = MEDIA / Path(path).name
+            if f.suffix == ".jpg" and f.is_file():
+                return self.reply(f.read_bytes(), "image/jpeg")
+        self.reply("Не найдено", "text/plain; charset=utf-8", 404)
+
+    def log_message(self, *args):
+        pass
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument("--demo", action="store_true")
+    a.add_argument("--port", type=int, default=8109)
+    args = a.parse_args()
+    Handler.demo = args.demo
+    if args.demo:
+        load_demo()
+    else:
+        for job in (("forecast", fetch_forecast, FORECAST_EVERY), ("posts", fetch_posts, POSTS_EVERY)):
+            threading.Thread(target=loop, args=job, daemon=True).start()
+    print(f"http://localhost:{args.port}", flush=True)
+    ThreadingHTTPServer(("127.0.0.1", args.port), Handler).serve_forever()
+
+
+if __name__ == "__main__":
+    main()

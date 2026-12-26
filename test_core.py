@@ -1,0 +1,100 @@
+import unittest
+from datetime import date
+
+import core
+
+TODAY = date(2027, 1, 26)
+A9, A11 = core.SCALES["astana"]["0-9"], core.SCALES["astana"]["0-11"]
+
+
+def day(d, temp, wind):
+    return (f'<div class="forecastPage-day"> <div class="forecastPage-day__date">{d}</div>'
+            f'<div>Ночью:</div><span>{temp} °C</span> <div class="forecastPage-day__stats"><span> ясно </span></div>'
+            f'<div>Скорость ветра:<br><span>{wind} м/с</span></div>'
+            f'<div>День:</div><span>-1-3 °C</span></div>')
+
+
+class Forecast(unittest.TestCase):
+    def test_temperatures(self):
+        for s, want in {"-13-15 °C": (-15, -13), "-2+1 °C": (-2, 1), "3-5 °C": (3, 5), "+3+5": (3, 5),
+                        "-30 °C": (-30, -30), "0-2": (0, 2), "-8-13, на севере -18 °C": (-13, -8)}.items():
+            self.assertEqual(core.parse_temp(s), want, s)
+
+    def test_page(self):
+        page = "<h2>Город: Астана</h2>" + day("26.01.2027", "-30-32", "9-14, порывы 15") + day("27.01.2027", "-5-7", "3-8")
+        f = core.parse_forecast(page)
+        self.assertEqual(f["2027-01-26"], {"temp": (-32, -30), "wind": (9, 14), "desc": "ясно"})
+        self.assertEqual(len(f), 2)
+
+    def test_bad_pages(self):
+        for page in ("<h2>Город: Кокшетау</h2>" + day("26.01.2027", "-5-7", "3-8"), "<h2>Город: Астана</h2>", ""):
+            with self.assertRaises(ValueError):
+                core.parse_forecast(page)
+
+    def test_missing_days(self):
+        week = core.build_week({"2027-01-27": {"temp": (-7, -5), "wind": (3, 8), "desc": ""}}, TODAY)
+        self.assertEqual(len(week), 7)
+        self.assertEqual([bool(r["forecast"]) for r in week], [False, True] + [False] * 5)
+        self.assertIsNone(week[0]["chances"])
+
+
+class Chance(unittest.TestCase):
+    def test_extremes(self):
+        self.assertEqual(core.chance((-10, -8), (9, 14), 0, A9), 0)
+        self.assertEqual(core.chance((-42, -40), (2, 4), 0, A11), 99 + 1)
+
+    def test_on_threshold_is_half(self):
+        self.assertEqual(core.chance((-25, -25), (5, 9), 0, A9), 50)
+        self.assertEqual(core.chance((-30, -30), (2, 4), 0, A9), 50)
+        self.assertEqual(core.chance((-30, -30), (5, 9), 0, A11), 50)
+        self.assertEqual(core.chance((-35, -35), (2, 4), 0, A11), 50)
+
+    def test_order(self):
+        for t in range(-45, 0):
+            a, b = core.chance((t, t), (3, 8), 2, A9), core.chance((t, t), (3, 8), 2, A11)
+            self.assertGreaterEqual(a, b)
+            self.assertGreaterEqual(core.chance((t, t), (6, 9), 2, A9), core.chance((t, t), (2, 4), 2, A9))
+
+
+class Posts(unittest.TestCase):
+    def test_classify(self):
+        cancel = ["27 января отменены занятия для 0-9 классов", "Занятия в школах отменяются",
+                  "0-11 классы переходят на дистанционное обучение",
+                  "27 қаңтарда 0-9 сынып оқушыларына сабақ болмайды"]
+        other = ["Будьте в курсе отмены занятий в школах первыми! Скачайте приложение",
+                 "Мектепте сабақ болмайтыны жөнінде бірінші болып біліңіз",
+                 "В связи с отменой остановки «Школа Binom» изменён маршрут",
+                 "Отменен остановочный пункт у школы № 5", "График работы автобусов 31 декабря"]
+        for c in cancel:
+            self.assertEqual(core.classify(c), "cancel", c)
+        for c in other:
+            self.assertIsNone(core.classify(c), c)
+        self.assertEqual(core.classify("Занятия в школах не отменяются"), "held")
+        self.assertEqual(core.classify("Занятия в школах пройдут в обычном режиме"), "held")
+
+    def test_dates(self):
+        d = lambda *n: [date(2027, 1, x) for x in n]
+        self.assertEqual(core.find_dates("27 января", TODAY), d(27))
+        self.assertEqual(core.find_dates("с 27 по 29 января", TODAY), d(27, 28, 29))
+        self.assertEqual(core.find_dates("28 қаңтарда", TODAY), d(28))
+        self.assertEqual(core.find_dates("27.01.2027", TODAY), d(27))
+        self.assertEqual(core.find_dates("температура -30, ветер 5 м/с", TODAY), [])
+        self.assertEqual(core.find_dates("2 января", date(2026, 12, 31)), [date(2027, 1, 2)])
+
+    def test_official_filters_old(self):
+        post = lambda text, seen="2027-01-26": {"caption": text, "first_seen": seen}
+        text = "{} отменены занятия для 0-9 классов"
+        got = core.official([post(text.format("25 января")), post(text.format("27 января")),
+                             post(text.format("")), post(text.format(""), "2027-01-20")], TODAY)
+        self.assertEqual([p["dates"] for p in got], [["2027-01-27"], []])
+
+    def test_parse(self):
+        dom = ('<img alt="Фото профиля ikomek109" src="https://a/t51.82787-19/1.jpg">'
+               '<img alt="Текст &quot;да&quot;" src="https://a/t51.82787-15/2.jpg?x=1&amp;y=2">')
+        self.assertEqual(core.parse_posts(dom), [{"src": "https://a/t51.82787-15/2.jpg?x=1&y=2", "caption": 'Текст "да"'}])
+        with self.assertRaises(ValueError):
+            core.parse_posts("<html>Войти</html>")
+
+
+if __name__ == "__main__":
+    unittest.main()

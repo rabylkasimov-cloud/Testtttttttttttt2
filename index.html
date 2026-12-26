@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Будет ли школа? Астана, 7:00–8:00</title>
+<style>
+:root { color-scheme: light dark; --bg:#f4f6f7; --card:#fff; --ink:#18242c; --dim:#586872; --line:#dce3e7; --bar:#2b6f97; --track:#e4eaed; --warn:#a63a12; }
+@media (prefers-color-scheme: dark) { :root { --bg:#11181d; --card:#1a242b; --ink:#e8eef1; --dim:#9caeb8; --line:#2c3a43; --bar:#6db3da; --track:#2c3a43; --warn:#ff9d73; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 "Segoe UI", system-ui, sans-serif; }
+main { max-width:760px; margin:0 auto; padding:32px 16px 56px; }
+h1 { font-size:30px; line-height:1.2; margin:0 0 4px; }
+h2 { font-size:20px; margin:36px 0 4px; }
+p { margin:0; }
+.dim { color:var(--dim); font-size:14px; }
+.warn { color:var(--warn); }
+.card { background:var(--card); border:1px solid var(--line); border-radius:10px; margin-top:12px; padding:0 16px; }
+.row { display:grid; gap:4px 16px; padding:12px 0; align-items:center; }
+.row + .row { border-top:1px solid var(--line); }
+.weather .row { grid-template-columns:130px 130px 100px 1fr; }
+.chances .row { grid-template-columns:130px 1fr 1fr; }
+.day { font-weight:600; }
+.day small { display:block; font-weight:400; color:var(--dim); font-size:13px; }
+.temp { font-size:20px; font-weight:600; }
+.none { grid-column:2 / -1; color:var(--dim); }
+.pct { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+.pct b { font-size:18px; }
+.track { height:6px; border-radius:3px; background:var(--track); overflow:hidden; }
+.track i { display:block; height:100%; background:var(--bar); }
+.post { padding:16px; }
+.post h3 { margin:0 0 8px; font-size:18px; }
+.post img { display:block; width:100%; max-width:460px; border-radius:8px; margin-bottom:12px; }
+.post .text { white-space:pre-line; overflow-wrap:anywhere; }
+.empty { padding:16px; }
+#demo { background:var(--warn); color:var(--bg); padding:8px 16px; text-align:center; }
+details { margin-top:12px; font-size:14px; color:var(--dim); }
+details li { margin:4px 0; }
+a { color:inherit; }
+@media (max-width:600px) {
+  .weather .row { grid-template-columns:1fr auto auto; }
+  .weather .desc { grid-column:1 / -1; }
+  .weather .none { grid-column:1 / -1; }
+  .chances .row { grid-template-columns:1fr 1fr; }
+  .chances .day, .chances .none { grid-column:1 / -1; }
+}
+</style>
+</head>
+<body>
+<div id="demo" hidden>Демонстрация: погода и пост вымышленные</div>
+<main>
+  <h1>Будет ли школа?</h1>
+  <p class="dim">Астана, утро с 7:00 до 8:00, неделя вперёд</p>
+
+  <h2>Прогноз Казгидромета</h2>
+  <p class="dim" id="weather-note"></p>
+  <div class="card weather" id="weather"><p class="empty">Загрузка…</p></div>
+
+  <h2>Шанс отмены занятий</h2>
+  <p class="dim">Расчёт сайта по прогнозу и критериям, не официальное решение</p>
+  <div class="card chances" id="chances"><p class="empty">Загрузка…</p></div>
+  <details>
+    <summary>Как считается</summary>
+    <ul>
+      <li>0–9 классы: от −25 °C при ветре 5 м/с и сильнее, от −30 °C при более слабом.</li>
+      <li>0–11 классы: от −30 °C при ветре 5 м/с и сильнее, от −35 °C при более слабом.</li>
+      <li>Вторая цифра («по РК»): 0–9 классы от −29 / −30 °C, 0–11 классы от −30 / −33 °C.</li>
+      <li>Казгидромет не публикует прогноз по часам. Взят его ночной минимум: к 7–8 утра обычно почти так же холодно.</li>
+      <li>Погрешность прогноза принята за 2 °C на сегодня и растёт на 0,4 °C с каждым днём.</li>
+      <li>Метель, гололёд и каникулы в расчёт не входят.</li>
+    </ul>
+  </details>
+
+  <h2>Официально от iKomek 109</h2>
+  <p class="dim" id="posts-note"></p>
+  <div id="official"><div class="card"><p class="empty">Загрузка…</p></div></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+}
+const day = iso => new Date(iso + 'T12:00:00');
+const longDate = iso => day(iso).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' });
+const clock = iso => longDate(iso.slice(0, 10)) + ', ' + iso.slice(11, 16);
+const range = ([a, b], f = String) => a === b ? f(a) : f(a) + '…' + f(b);
+const deg = t => (t > 0 ? '+' : t < 0 ? '−' : '') + Math.abs(t);
+
+function dayCell(row, i, now) {
+  const c = el('div', 'day', i === 0 ? 'Сегодня' : i === 1 ? 'Завтра'
+    : day(row.date).toLocaleDateString('ru-RU', { weekday: 'long' }).replace(/^./, s => s.toUpperCase()));
+  let sub = longDate(row.date);
+  if (i === 0 && now.slice(11, 13) >= '08') sub += ', утро прошло';
+  else if (row.sunday) sub += i < 2 ? ', воскресенье' : ', выходной';
+  c.append(el('small', '', sub));
+  return c;
+}
+function chanceCell(label, main, other) {
+  const c = el('div'), top = el('div', 'pct'), track = el('div', 'track'), fill = el('i');
+  top.append(el('span', '', label), el('b', '', main + '%'));
+  fill.style.width = main + '%';
+  track.append(fill);
+  c.append(top, track, el('div', 'dim', 'по РК: ' + other + '%'));
+  return c;
+}
+function note(id, source, verb) {
+  $(id).textContent = source.updated ? verb + ' ' + clock(source.updated) : '';
+  if (source.failed) $(id).append(el('span', 'warn', (source.updated ? '. ' : '') + 'Последняя проверка источника не удалась'));
+}
+function show(d) {
+  $('demo').hidden = !d.demo;
+  note('weather-note', d.forecast, 'Обновлено');
+  note('posts-note', d.posts, 'Instagram проверен');
+
+  const w = [], c = [];
+  if (d.week.some(r => r.forecast)) d.week.forEach((r, i) => {
+    const a = el('div', 'row'), b = el('div', 'row');
+    a.append(dayCell(r, i, d.now)); b.append(dayCell(r, i, d.now));
+    if (r.forecast) {
+      const f = r.forecast, s = r.chances;
+      a.append(el('div', 'temp', range(f.temp, deg) + ' °C'), el('div', '', range(f.wind) + ' м/с'), el('div', 'dim desc', f.desc));
+      b.append(chanceCell('0–9 классы', s.astana['0-9'], s.rk['0-9']), chanceCell('0–11 классы', s.astana['0-11'], s.rk['0-11']));
+    } else {
+      a.append(el('div', 'none', 'Актуальной информации пока нет.'));
+      b.append(el('div', 'none', 'Нет прогноза, рассчитать нельзя.'));
+    }
+    w.push(a); c.push(b);
+  });
+  else {
+    w.push(el('p', 'empty', 'Актуальной информации пока нет.'));
+    c.push(el('p', 'empty', 'Нет прогноза, рассчитать нельзя.'));
+  }
+  $('weather').replaceChildren(...w);
+  $('chances').replaceChildren(...c);
+
+  const posts = d.official.map(p => {
+    const card = el('div', 'card post');
+    const when = p.dates.length ? ': ' + p.dates.map(longDate).join(', ') : '';
+    card.append(el('h3', '', (p.kind === 'cancel' ? 'Отмена занятий' : 'Занятия проводятся') + when));
+    if (!p.dates.length) card.append(el('p', 'warn', 'Дата в тексте поста не найдена, проверьте её на фото.'));
+    if (p.image) { const img = el('img'); img.src = p.image; img.alt = 'Фото из поста iKomek 109'; card.append(img); }
+    card.append(el('p', 'text', p.caption));
+    return card;
+  });
+  if (!posts.length) { const card = el('div', 'card'); card.append(el('p', 'empty', 'Официальной информации ещё нет.')); posts.push(card); }
+  const link = el('a', '', 'Открыть Instagram iKomek 109');
+  link.href = 'https://www.instagram.com/ikomek109/'; link.target = '_blank'; link.rel = 'noopener';
+  const foot = el('p', 'dim'); foot.style.marginTop = '12px'; foot.append(link);
+  $('official').replaceChildren(...posts, foot);
+}
+async function load() {
+  let wait = 60000;
+  try {
+    const d = await (await fetch('/api/data')).json();
+    show(d);
+    // Сразу после запуска сервер ещё собирает данные
+    if ([d.forecast, d.posts].some(s => !s.updated && !s.failed)) wait = 2000;
+  } catch { $('weather-note').replaceChildren(el('span', 'warn', 'Нет связи с сервером сайта')); }
+  setTimeout(load, wait);
+}
+load();
+</script>
+</body>
+</html>
