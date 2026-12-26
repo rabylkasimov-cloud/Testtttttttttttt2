@@ -1,4 +1,4 @@
-"""Сайт «Будет ли школа?» — Астана. Запуск: python server.py [--demo] [--port 8109]"""
+"""Сайт «Прогноз отмены школы» для Астаны. Запуск: python server.py [--demo] [--port 8109]"""
 import argparse
 import hashlib
 import json
@@ -19,9 +19,12 @@ ROOT = Path(__file__).parent
 DATA = ROOT / "data"
 MEDIA = DATA / "media"
 TZ = timezone(timedelta(hours=5))  # Астана
-FORECAST_URL = "https://www.kazhydromet.kz/ru/weather/in_city_7_days/20/347"
+WEEK_URL = "https://www.kazhydromet.kz/ru/weather/in_city_7_days/20/347"
+NEAR_URL = "https://www.kazhydromet.kz/ru/weather/in_city/20/347"  # ближайшие дни, подробнее
 INSTAGRAM_URL = "https://www.instagram.com/ikomek109/embed/"
-FORECAST_EVERY, POSTS_EVERY = 30 * 60, 15 * 60
+# Страница спрашивает этот сервер каждую секунду, а он источники — реже:
+# на ежесекундные запросы Instagram и Казгидромет отвечают блокировкой.
+FORECAST_EVERY, POSTS_EVERY = 60, 3 * 60
 RETRY_AFTER = 5 * 60
 FORECAST_MAX_AGE = 12 * 3600  # старше — считаем, что актуальных данных нет
 UA = {"User-Agent": "Mozilla/5.0"}
@@ -46,7 +49,17 @@ def download(url, limit=10_000_000):
 
 
 def fetch_forecast():
-    return core.parse_forecast(download(FORECAST_URL).decode("utf-8", "replace"))
+    """Недельный прогноз, где ближайшие дни заменены более подробным."""
+    days, error = {}, None
+    for url in (WEEK_URL, NEAR_URL):
+        try:
+            days.update(core.parse_forecast(download(url).decode("utf-8", "replace")))
+        except Exception as e:
+            print("Казгидромет:", url, e, flush=True)
+            error = e
+    if not days:
+        raise error
+    return days
 
 
 def find_browser():
@@ -145,11 +158,11 @@ def payload(demo=False):
 def load_demo():
     """Выдуманные морозы и пост — чтобы увидеть, как выглядит отмена."""
     today = now().date()
-    rows = [(-19, -17, 3, 8), (-32, -30, 3, 8), (-36, -34, 5, 10), (-29, -27, 9, 14), (-24, -22, 2, 4)]
+    rows = [(-19, -17, 3, 8), (-32, -30, 3, 8), (-36, -34, 5, 10), (-29, -27, 9, 14), (-14, -12, 10, 15)]
     tomorrow = today + timedelta(days=1)
     state["forecast"].update(updated=time.time(), value={
         (today + timedelta(days=i)).isoformat():
-            {"temp": (a, b), "wind": (c, d), "desc": "вымышленные данные"}
+            {"temp": (a, b), "wind": (c, d), "desc": "вымышленные данные" + (", снег, метель" if c == 10 else "")}
         for i, (a, b, c, d) in enumerate(rows)})
     state["posts"].update(updated=time.time(), value=[{
         "first_seen": today.isoformat(), "image": "/demo.svg",

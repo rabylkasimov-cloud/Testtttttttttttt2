@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Будет ли школа? Астана, 7:00–8:00</title>
+<title>Прогноз отмены школы, Астана</title>
 <style>
 :root { color-scheme: light dark; --bg:#f4f6f7; --card:#fff; --ink:#18242c; --dim:#586872; --line:#dce3e7; --bar:#2b6f97; --track:#e4eaed; --warn:#a63a12; }
 @media (prefers-color-scheme: dark) { :root { --bg:#11181d; --card:#1a242b; --ink:#e8eef1; --dim:#9caeb8; --line:#2c3a43; --bar:#6db3da; --track:#2c3a43; --warn:#ff9d73; } }
@@ -19,7 +19,7 @@ p { margin:0; }
 .row { display:grid; gap:4px 16px; padding:12px 0; align-items:center; }
 .row + .row { border-top:1px solid var(--line); }
 .weather .row { grid-template-columns:130px 130px 100px 1fr; }
-.chances .row { grid-template-columns:130px 1fr 1fr; }
+.chances .row { grid-template-columns:130px 1fr 1fr 1fr; }
 .day { font-weight:600; }
 .day small { display:block; font-weight:400; color:var(--dim); font-size:13px; }
 .temp { font-size:18px; font-weight:600; white-space:nowrap; }
@@ -43,7 +43,8 @@ a { color:inherit; }
   .weather .row { grid-template-columns:1fr auto auto; }
   .weather .desc { grid-column:1 / -1; }
   .weather .none { grid-column:1 / -1; }
-  .chances .row { grid-template-columns:1fr 1fr; }
+  .chances .row { grid-template-columns:1fr 1fr 1fr; gap:4px 12px; }
+  .pct { flex-direction:column; gap:0; font-size:14px; }
   .chances .day, .chances .none { grid-column:1 / -1; }
 }
 </style>
@@ -51,8 +52,8 @@ a { color:inherit; }
 <body>
 <div id="demo" hidden>Демонстрация: погода и пост вымышленные</div>
 <main>
-  <h1>Будет ли школа?</h1>
-  <p class="dim">Астана, утро с 7:00 до 8:00, неделя вперёд</p>
+  <h1>Прогноз отмены школы</h1>
+  <p class="dim">Прогноз для Астаны на неделю, утро с 7:00 до 8:00</p>
 
   <h2>Прогноз Казгидромета</h2>
   <p class="dim" id="weather-note"></p>
@@ -64,12 +65,15 @@ a { color:inherit; }
   <div class="how">
     <h3>Как посчитаны проценты</h3>
     <ul>
+      <li>0–4 классы: от −25 °C при любом ветре. Для них отдельного критерия «по РК» нет.</li>
       <li>0–9 классы: от −25 °C при ветре 5 м/с и сильнее, от −30 °C при более слабом.</li>
-      <li>0–11 классы: от −30 °C при ветре 5 м/с и сильнее, от −35 °C при более слабом.</li>
+      <li>0–11 классы и 1–2 курсы колледжей: от −30 °C при ветре 5 м/с и сильнее, от −35 °C при более слабом.</li>
       <li>«По РК» (Республика Казахстан): 0–9 классы от −29 / −30 °C, 0–11 классы от −30 / −33 °C.</li>
+      <li>Метель: занятия отменяют всем при ветре от 10 м/с и плохой видимости. Видимость Казгидромет не прогнозирует, поэтому шанс при таком ветре принят за 5% для низовой метели, 30% для обычной и 70% для сильной.</li>
+      <li>Гололёд виден в описании погоды, но на проценты не влияет: официального критерия отмены по нему нет.</li>
       <li>Казгидромет не публикует прогноз по часам. Взят его ночной минимум: к 7–8 утра обычно почти так же холодно.</li>
       <li>Погрешность прогноза принята за 2 °C на сегодня и растёт на 0,4 °C с каждым днём.</li>
-      <li>Метель, гололёд и каникулы в расчёт не входят.</li>
+      <li>Каникулы в расчёт не входят.</li>
     </ul>
   </div>
 
@@ -104,7 +108,7 @@ function chanceCell(label, main, other) {
   top.append(el('span', '', label), el('b', '', main + '%'));
   fill.style.width = main + '%';
   track.append(fill);
-  c.append(top, track, el('div', 'dim', 'по РК: ' + other + '%'));
+  c.append(top, track, el('div', 'dim', other == null ? 'по РК: —' : 'по РК: ' + other + '%'));
   return c;
 }
 function note(id, source, verb) {
@@ -123,7 +127,7 @@ function show(d) {
     if (r.forecast) {
       const f = r.forecast, s = r.chances;
       a.append(el('div', 'temp', range(f.temp, deg) + ' °C'), el('div', '', range(f.wind) + ' м/с'), el('div', 'dim desc', f.desc));
-      b.append(chanceCell('0–9 классы', s.astana['0-9'], s.rk['0-9']), chanceCell('0–11 классы', s.astana['0-11'], s.rk['0-11']));
+      b.append(chanceCell('0–4 классы', s.astana['0-4']), chanceCell('0–9 классы', s.astana['0-9'], s.rk['0-9']), chanceCell('0–11 классы', s.astana['0-11'], s.rk['0-11']));
     } else {
       a.append(el('div', 'none', 'Актуальной информации пока нет.'));
       b.append(el('div', 'none', 'Нет прогноза, рассчитать нельзя.'));
@@ -152,15 +156,13 @@ function show(d) {
   const foot = el('p', 'dim'); foot.style.marginTop = '12px'; foot.append(link);
   $('official').replaceChildren(...posts, foot);
 }
+let last = '';
 async function load() {
-  let wait = 60000;
   try {
-    const d = await (await fetch('/api/data')).json();
-    show(d);
-    // Сразу после запуска сервер ещё собирает данные
-    if ([d.forecast, d.posts].some(s => !s.updated && !s.failed)) wait = 2000;
-  } catch { $('weather-note').replaceChildren(el('span', 'warn', 'Нет связи с сервером сайта')); }
-  setTimeout(load, wait);
+    const text = await (await fetch('/api/data')).text();
+    if (text !== last) { show(JSON.parse(text)); last = text; }
+  } catch { last = ''; $('weather-note').replaceChildren(el('span', 'warn', 'Нет связи с сервером сайта')); }
+  setTimeout(load, 1000);
 }
 load();
 </script>

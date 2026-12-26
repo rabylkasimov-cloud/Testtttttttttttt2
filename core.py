@@ -7,10 +7,16 @@ from html.parser import HTMLParser
 
 # (порог °C при ветре 5+ м/с, порог °C при более слабом ветре)
 SCALES = {
-    "astana": {"0-9": (-25, -30), "0-11": (-30, -35)},  # шкала управления образования
+    "astana": {"0-4": (-25, -25), "0-9": (-25, -30), "0-11": (-30, -35)},  # шкала управления образования
     "rk": {"0-9": (-29, -30), "0-11": (-30, -33)},      # обновлённые сводки по РК
 }
 STRONG_WIND = 5
+# Метель отменяет занятия всем классам при ветре от 10 м/с и плохой видимости.
+# Видимость Казгидромет не прогнозирует, поэтому вес каждого вида метели — допущение.
+BLIZZARD_WIND = 10
+BLIZZARD = [(r"сильн\w* (?:\w+ )?метел|буран|ухудшени\w* видимости", 0.7),
+            (r"(?<!низовая )(?<!низовой )(?<!низовую )метел", 0.3),
+            (r"низов\w+ метел", 0.05)]
 
 
 # ---------- прогноз Казгидромета ----------
@@ -35,31 +41,36 @@ def parse_temp(s):
 
 
 def parse_wind(s):
-    """'9-14, порывы 15 м/с' -> (9, 14)."""
+    """'9-14, порывы 15 м/с' -> (9, 14); 'днем 7-12, ночью 2-7' -> (2, 7)."""
+    s = s.lower().split("ночью")[-1]
     nums = [int(n) for n in re.findall(r"\d+", s.split(",")[0])[:2]]
     return (min(nums), max(nums)) if nums else None
 
 
 def parse_forecast(page):
-    """HTML страницы in_city_7_days -> {дата ISO: {...}} по ночному (утреннему) блоку."""
+    """HTML страницы in_city или in_city_7_days -> {дата ISO: {...}} по ночному блоку."""
     if "Город: Астана" not in _text(page):
         raise ValueError("на странице Казгидромета нет прогноза для Астаны")
     days = {}
     for block in re.split(r'<div class="forecastPage-day">', page)[1:]:
         d = re.search(r'forecastPage-day__date">\s*(\d\d)\.(\d\d)\.(\d{4})', block)
-        night = re.search(r"Ночью:(.*?)(?:День:|$)", block, re.S)
+        night = re.search(r"Ночью:(.*?)(?:День:(.*)|$)", block, re.S)
         if not d or not night:
             continue
         body = night.group(1)
         temp = re.search(r"<span>([^<]*°[^<]*)</span>", body)
-        wind = re.search(r"Скорость ветра:(.*?)м/с", body, re.S)
+        wind = re.search(r"Скорость ветра\s*:(.*?)м/с", body, re.S)
         temp = parse_temp(unescape(temp.group(1))) if temp else None
         wind = parse_wind(_text(wind.group(1))) if wind else None
         if not temp or not wind:
             continue
-        desc = re.search(r'forecastPage-day__stats">\s*<span>(.*?)</span>', body, re.S)
+        stats = r'forecastPage-day__stats">\s*<span>(.*?)</span>'
+        desc = re.search(stats, body, re.S)
+        daytime = re.search(stats, night.group(2) or "", re.S)
+        daytime = _text(daytime.group(1)) if daytime else ""
         iso = date(int(d.group(3)), int(d.group(2)), int(d.group(1))).isoformat()
-        days[iso] = {"temp": temp, "wind": wind, "desc": _text(desc.group(1)) if desc else ""}
+        days[iso] = {"temp": temp, "wind": wind, "desc": _text(desc.group(1)) if desc else "",
+                     "morning": daytime if "утр" in daytime.lower() else ""}
     if not days:
         raise ValueError("не удалось разобрать прогноз Казгидромета")
     return days
@@ -67,8 +78,15 @@ def parse_forecast(page):
 
 # ---------- шансы отмены ----------
 
-def chance(temp, wind, lead_days, thresholds):
-    """Вероятность (0..100), что утром выполнится критерий отмены.
+def blizzard_chance(text, wind):
+    """Вероятность (0..1) отмены из-за метели по описанию погоды и ветру."""
+    weight = next((w for rx, w in BLIZZARD if re.search(rx, text, re.I)), 0)
+    speeds = range(wind[0], wind[1] + 1)
+    return weight * (sum(v >= BLIZZARD_WIND for v in speeds) / len(speeds))
+
+
+def chance(temp, wind, lead_days, thresholds, blizzard=0.0):
+    """Вероятность (0..100), что утром выполнится критерий по морозу или по метели.
 
     Температура — нормальное распределение вокруг середины прогноза; погрешность
     растёт от 2 °C (сегодня) на 0,4 °C в день. Ветер — любое целое из диапазона.
@@ -78,7 +96,8 @@ def chance(temp, wind, lead_days, thresholds):
     below = lambda t: 0.5 * (1 + math.erf((t - mean) / (sigma * math.sqrt(2))))
     speeds = range(wind[0], wind[1] + 1)
     strong = sum(v >= STRONG_WIND for v in speeds) / len(speeds)
-    return round(100 * (strong * below(thresholds[0]) + (1 - strong) * below(thresholds[1])))
+    cold = strong * below(thresholds[0]) + (1 - strong) * below(thresholds[1])
+    return round(100 * (1 - (1 - cold) * (1 - blizzard)))
 
 
 def build_week(forecast, today):
@@ -88,8 +107,9 @@ def build_week(forecast, today):
         f = (forecast or {}).get(d.isoformat())
         row = {"date": d.isoformat(), "sunday": d.weekday() == 6, "forecast": f, "chances": None}
         if f:
+            snow = blizzard_chance(f["desc"] + ". " + f.get("morning", ""), f["wind"])
             row["chances"] = {
-                scale: {g: chance(f["temp"], f["wind"], lead, th) for g, th in groups.items()}
+                scale: {g: chance(f["temp"], f["wind"], lead, th, snow) for g, th in groups.items()}
                 for scale, groups in SCALES.items()
             }
         week.append(row)

@@ -20,10 +20,15 @@ class Forecast(unittest.TestCase):
                         "-30 °C": (-30, -30), "0-2": (0, 2), "-8-13, на севере -18 °C": (-13, -8)}.items():
             self.assertEqual(core.parse_temp(s), want, s)
 
+    def test_wind(self):
+        for s, want in {"3-8": (3, 8), "9-14, порывы 15": (9, 14), "ночью 2-7, днем 7-12": (2, 7),
+                        "днем 7-12, ночью 2-7": (2, 7), "5": (5, 5)}.items():
+            self.assertEqual(core.parse_wind(s), want, s)
+
     def test_page(self):
         page = "<h2>Город: Астана</h2>" + day("26.01.2027", "-30-32", "9-14, порывы 15") + day("27.01.2027", "-5-7", "3-8")
         f = core.parse_forecast(page)
-        self.assertEqual(f["2027-01-26"], {"temp": (-32, -30), "wind": (9, 14), "desc": "ясно"})
+        self.assertEqual(f["2027-01-26"], {"temp": (-32, -30), "wind": (9, 14), "desc": "ясно", "morning": ""})
         self.assertEqual(len(f), 2)
 
     def test_bad_pages(self):
@@ -48,6 +53,22 @@ class Chance(unittest.TestCase):
         self.assertEqual(core.chance((-30, -30), (2, 4), 0, A9), 50)
         self.assertEqual(core.chance((-30, -30), (5, 9), 0, A11), 50)
         self.assertEqual(core.chance((-35, -35), (2, 4), 0, A11), 50)
+
+    def test_blizzard(self):
+        b = core.blizzard_chance
+        self.assertEqual(b("ясно, гололед", (10, 15)), 0)
+        self.assertEqual(b("снег, метель", (3, 8)), 0)
+        self.assertAlmostEqual(b("снег, низовая метель", (10, 15)), 0.05)
+        self.assertEqual(b("снег, метель", (10, 15)), 0.3)
+        self.assertEqual(b("сильная метель", (10, 15)), 0.7)
+        self.assertEqual(core.chance((-10, -8), (10, 15), 0, A11, 0.3), 30)
+        self.assertEqual(core.chance((-30, -30), (5, 9), 0, A11, 0.3), 65)
+
+    def test_youngest(self):
+        th = core.SCALES["astana"]["0-4"]
+        self.assertEqual(core.chance((-25, -25), (2, 4), 0, th), 50)
+        for t in range(-45, 0):
+            self.assertGreaterEqual(core.chance((t, t), (3, 8), 2, th), core.chance((t, t), (3, 8), 2, A9))
 
     def test_order(self):
         for t in range(-45, 0):
