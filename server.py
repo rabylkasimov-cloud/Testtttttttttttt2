@@ -1,4 +1,4 @@
-"""Сайт «Прогноз отмены школы» для Астаны. Запуск: python server.py [--demo] [--port 8109]"""
+"""Сайт «Прогноз отмены школы» для Астаны. Запуск: python server.py [--demo [--date 2026-12-28]] [--port 8109]"""
 import argparse
 import hashlib
 import json
@@ -8,7 +8,7 @@ import tempfile
 import threading
 import time
 import urllib.request
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
@@ -21,6 +21,7 @@ MEDIA = DATA / "media"
 TZ = timezone(timedelta(hours=5))  # Астана
 WEEK_URL = "https://www.kazhydromet.kz/ru/weather/in_city_7_days/20/347"
 NEAR_URL = "https://www.kazhydromet.kz/ru/weather/in_city/20/347"  # ближайшие дни, подробнее
+KK_URLS = [u.replace("/ru/", "/") for u in (WEEK_URL, NEAR_URL)]  # те же страницы на казахском
 INSTAGRAM_URL = "https://www.instagram.com/ikomek109/embed/"
 # Страница спрашивает этот сервер каждую секунду, а он источники — реже:
 # на ежесекундные запросы Instagram и Казгидромет отвечают блокировкой.
@@ -36,8 +37,12 @@ state = {
 }
 
 
+demo_date = None  # дата для демонстрации, например каникул
+
+
 def now():
-    return datetime.now(TZ)
+    t = datetime.now(TZ)
+    return t.replace(year=demo_date.year, month=demo_date.month, day=demo_date.day) if demo_date else t
 
 
 def download(url, limit=10_000_000):
@@ -46,6 +51,25 @@ def download(url, limit=10_000_000):
         if len(body) > limit:
             raise ValueError("слишком большой ответ")
         return body
+
+
+kk_cache = {"for": None, "days": {}}
+
+
+def add_kazakh(days):
+    """Казахские описания; запрашиваются, только когда русские изменились."""
+    current = {d: f["desc"] for d, f in days.items()}
+    if kk_cache["for"] != current:
+        texts = {}
+        try:
+            for url in KK_URLS:
+                texts.update(core.parse_descriptions_kk(download(url).decode("utf-8", "replace")))
+            kk_cache.update({"for": current, "days": texts})
+        except Exception as e:  # страница покажет русское описание
+            print("Казгидромет, казахская версия:", e, flush=True)
+            return
+    for d, f in days.items():
+        f["desc_kk"] = kk_cache["days"].get(d)
 
 
 def fetch_forecast():
@@ -59,6 +83,7 @@ def fetch_forecast():
             error = e
     if not days:
         raise error
+    add_kazakh(days)
     return days
 
 
@@ -148,6 +173,7 @@ def payload(demo=False):
     return {
         "demo": demo,
         "now": now().isoformat(timespec="minutes"),
+        "holiday": core.is_holiday(today),
         "week": core.build_week(fresh, today),
         "forecast": {"updated": stamp(f["updated"]), "failed": f["failed"]},
         "official": core.official(p["value"], today),
@@ -162,7 +188,8 @@ def load_demo():
     tomorrow = today + timedelta(days=1)
     state["forecast"].update(updated=time.time(), value={
         (today + timedelta(days=i)).isoformat():
-            {"temp": (a, b), "wind": (c, d), "desc": "вымышленные данные" + (", снег, метель" if c == 10 else "")}
+            {"temp": (a, b), "wind": (c, d), "desc": "вымышленные данные" + (", снег, метель" if c == 10 else ""),
+             "desc_kk": "ойдан шығарылған деректер" + (", қар, бұрқасын" if c == 10 else "")}
         for i, (a, b, c, d) in enumerate(rows)})
     state["posts"].update(updated=time.time(), value=[{
         "first_seen": today.isoformat(), "image": "/demo.svg",
@@ -207,10 +234,16 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
+    global demo_date
     a = argparse.ArgumentParser()
     a.add_argument("--demo", action="store_true")
     a.add_argument("--port", type=int, default=8109)
+    a.add_argument("--date", type=date.fromisoformat, help="дата для --demo, например 2026-12-28")
     args = a.parse_args()
+    if args.date and not args.demo:
+        a.error("--date работает только вместе с --demo")
+    if args.demo:
+        demo_date = args.date or date(2027, 1, 18)  # учебная неделя, чтобы были видны шансы
     Handler.demo = args.demo
     if args.demo:
         load_demo()

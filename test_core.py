@@ -43,6 +43,28 @@ class Forecast(unittest.TestCase):
         self.assertIsNone(week[0]["chances"])
 
 
+    def test_kazakh(self):
+        page = "<h2>Қала: Астана</h2>" + day("26.01.2027", "-5-7", "3-8").replace("Ночью:", "Түнде:").replace("ясно", "ашық")
+        self.assertEqual(core.parse_descriptions_kk(page), {"2027-01-26": "ашық"})
+        with self.assertRaises(ValueError):
+            core.parse_descriptions_kk("<h1>404</h1>")
+
+
+class Holidays(unittest.TestCase):
+    def test_edges(self):
+        for d, want in {"2026-12-27": False, "2026-12-28": True, "2027-01-10": True, "2027-01-11": False,
+                        "2027-03-22": True, "2027-03-29": False, "2027-02-10": False,
+                        "2027-05-25": False, "2027-05-26": True, "2027-09-01": False}.items():
+            self.assertEqual(core.is_holiday(date.fromisoformat(d)), want, d)
+
+    def test_no_chances(self):
+        f = {"temp": (-40, -38), "wind": (5, 9), "desc": ""}
+        week = core.build_week({"2026-12-27": f, "2026-12-28": f}, date(2026, 12, 27))
+        self.assertTrue(week[0]["chances"])
+        self.assertIsNone(week[1]["chances"])
+        self.assertTrue(week[1]["holiday"])
+
+
 class Chance(unittest.TestCase):
     def test_extremes(self):
         self.assertEqual(core.chance((-10, -8), (9, 14), 0, A9), 0)

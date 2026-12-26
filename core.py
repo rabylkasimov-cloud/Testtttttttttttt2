@@ -18,6 +18,15 @@ BLIZZARD = [(r"сильн\w* (?:\w+ )?метел|буран|ухудшени\w* 
             (r"(?<!низовая )(?<!низовой )(?<!низовую )метел", 0.3),
             (r"низов\w+ метел", 0.05)]
 
+# Каникулы всех классов: приказ Минпросвещения РК от 29.07.2026 № 213-НҚ.
+# Летние — от конца учебного года (25 мая) до 1 сентября. Даты обновлять каждый год.
+HOLIDAYS = [("2026-10-26", "2026-11-01"), ("2026-12-28", "2027-01-10"),
+            ("2027-03-22", "2027-03-28"), ("2027-05-26", "2027-08-31")]
+
+
+def is_holiday(d):
+    return any(a <= d.isoformat() <= b for a, b in HOLIDAYS)
+
 
 # ---------- прогноз Казгидромета ----------
 
@@ -76,6 +85,19 @@ def parse_forecast(page):
     return days
 
 
+def parse_descriptions_kk(page):
+    """Казахская версия тех же страниц -> {дата ISO: описание ночи}."""
+    if "Қала: Астана" not in _text(page):
+        raise ValueError("на казахской странице Казгидромета нет Астаны")
+    result = {}
+    for block in re.split(r'<div class="forecastPage-day">', page)[1:]:
+        d = re.search(r'forecastPage-day__date">\s*(\d\d)\.(\d\d)\.(\d{4})', block)
+        desc = re.search(r'Түнде:.*?forecastPage-day__stats">\s*<span>(.*?)</span>', block, re.S)
+        if d and desc:
+            result[f"{d.group(3)}-{d.group(2)}-{d.group(1)}"] = _text(desc.group(1))
+    return result
+
+
 # ---------- шансы отмены ----------
 
 def blizzard_chance(text, wind):
@@ -105,8 +127,9 @@ def build_week(forecast, today):
     for lead in range(7):
         d = today + timedelta(days=lead)
         f = (forecast or {}).get(d.isoformat())
-        row = {"date": d.isoformat(), "sunday": d.weekday() == 6, "forecast": f, "chances": None}
-        if f:
+        row = {"date": d.isoformat(), "sunday": d.weekday() == 6, "holiday": is_holiday(d),
+               "forecast": f, "chances": None}
+        if f and not row["holiday"]:
             snow = blizzard_chance(f["desc"] + ". " + f.get("morning", ""), f["wind"])
             row["chances"] = {
                 scale: {g: chance(f["temp"], f["wind"], lead, th, snow) for g, th in groups.items()}
