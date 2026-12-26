@@ -34,8 +34,10 @@ p { margin:0; }
 .post .text { white-space:pre-line; overflow-wrap:anywhere; }
 .empty { padding:16px; }
 #demo { background:var(--warn); color:var(--bg); padding:8px 16px; text-align:center; }
-details { margin-top:12px; font-size:14px; color:var(--dim); }
-details li { margin:4px 0; }
+.how { margin-top:16px; font-size:14px; color:var(--dim); }
+.how h3 { margin:0; font-size:15px; color:var(--ink); }
+.how ul { margin:4px 0 0; padding-left:20px; }
+.how li { margin:4px 0; }
 a { color:inherit; }
 @media (max-width:600px) {
   .weather .row { grid-template-columns:1fr auto auto; }
@@ -59,8 +61,8 @@ a { color:inherit; }
   <h2>Шанс отмены занятий</h2>
   <p class="dim">Расчёт сайта по прогнозу и критериям, не официальное решение. Крупная цифра посчитана по шкале Астаны, мелкая «по РК» — по критериям для всей Республики Казахстан.</p>
   <div class="card chances" id="chances"><p class="empty">Загрузка…</p></div>
-  <details>
-    <summary>Как считается</summary>
+  <div class="how">
+    <h3>Как посчитаны проценты</h3>
     <ul>
       <li>0–9 классы: от −25 °C при ветре 5 м/с и сильнее, от −30 °C при более слабом.</li>
       <li>0–11 классы: от −30 °C при ветре 5 м/с и сильнее, от −35 °C при более слабом.</li>
@@ -69,7 +71,7 @@ a { color:inherit; }
       <li>Погрешность прогноза принята за 2 °C на сегодня и растёт на 0,4 °C с каждым днём.</li>
       <li>Метель, гололёд и каникулы в расчёт не входят.</li>
     </ul>
-  </details>
+  </div>
 
   <h2>Официально от iKomek 109</h2>
   <p class="dim" id="posts-note"></p>
