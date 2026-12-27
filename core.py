@@ -123,13 +123,14 @@ def chance(temp, wind, lead_days, thresholds, blizzard=0.0):
 
 
 def build_week(forecast, today):
+    """Шесть следующих дней; сегодняшний не показывается."""
     week = []
-    for lead in range(7):
+    for lead in range(1, 7):
         d = today + timedelta(days=lead)
         f = (forecast or {}).get(d.isoformat())
-        row = {"date": d.isoformat(), "sunday": d.weekday() == 6, "holiday": is_holiday(d),
+        row = {"date": d.isoformat(), "weekend": d.weekday() >= 5, "holiday": is_holiday(d),
                "forecast": f, "chances": None}
-        if f and not row["holiday"]:
+        if f and not (row["holiday"] or row["weekend"]):
             snow = blizzard_chance(f["desc"] + ". " + f.get("morning", ""), f["wind"])
             row["chances"] = {
                 scale: {g: chance(f["temp"], f["wind"], lead, th, snow) for g, th in groups.items()}

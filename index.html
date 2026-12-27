@@ -91,7 +91,7 @@ const TEXT = {
     demo: 'Демонстрация: погода и пост вымышленные',
     holidayNow: 'Сейчас каникулы',
     title: 'Прогноз отмены школы',
-    subtitle: 'Прогноз для Астаны на неделю, утро с 7:00 до 8:00',
+    subtitle: 'Прогноз для Астаны на следующие дни, утро с 7:00 до 8:00',
     weatherTitle: 'Прогноз Казгидромета',
     chanceTitle: 'Шанс отмены занятий',
     chanceNote: 'Расчёт сайта по прогнозу и критериям, не официальное решение. Крупная цифра посчитана по шкале Астаны, мелкая «по РК» — по критериям для всей Республики Казахстан.',
@@ -104,19 +104,18 @@ const TEXT = {
       'Метель: занятия отменяют всем при ветре от 10 м/с и плохой видимости. Видимость Казгидромет не прогнозирует, поэтому шанс при таком ветре принят за 5% для низовой метели, 30% для обычной и 70% для сильной.',
       'Гололёд виден в описании погоды, но на проценты не влияет: официального критерия отмены по нему нет.',
       'Казгидромет не публикует прогноз по часам. Взят его ночной минимум: к 7–8 утра обычно почти так же холодно.',
-      'Погрешность прогноза принята за 2 °C на сегодня и растёт на 0,4 °C с каждым днём.',
-      'На каникулы шанс не считается. Дополнительные каникулы первоклассников (8–14 февраля 2027 года) в расчёт не входят: остальные классы в эти дни учатся.',
+      'Погрешность прогноза принята за 2,4 °C на завтра и растёт на 0,4 °C с каждым днём.',
+      'На выходные (суббота и воскресенье) и каникулы шанс не считается. Дополнительные каникулы первоклассников (8–14 февраля 2027 года) в расчёт не входят: остальные классы в эти дни учатся.',
     ],
     officialTitle: 'Официально от iKomek 109',
-    loading: 'Загрузка…',
-    updated: 'Обновлено ', checked: 'Instagram проверен ',
+    loading: 'Сайт прогружается, пожалуйста, подождите…',
+    updated: 'Сверено с Казгидрометом ', checked: 'Instagram проверен ',
     failed: 'Последняя проверка источника не удалась',
     offline: 'Нет связи с сервером сайта',
-    past: ', утро прошло', sunday: ', выходной',
     grades: g => g + ' классы', rk: 'по РК: ',
     noForecast: 'Актуальной информации пока нет.',
     noChance: 'Нет прогноза, рассчитать нельзя.',
-    holidayDay: 'Каникулы',
+    holidayDay: 'Каникулы', weekend: 'Выходной',
     cancel: 'Отмена занятий', held: 'Занятия проводятся',
     noDate: 'Дата в тексте поста не найдена, проверьте её на фото.',
     photo: 'Фото из поста iKomek 109',
@@ -130,7 +129,7 @@ const TEXT = {
     demo: 'Үлгі: ауа райы мен жазба ойдан шығарылған',
     holidayNow: 'Қазір каникул',
     title: 'Мектептегі сабақтың тоқтатылу болжамы',
-    subtitle: 'Астана үшін бір апталық болжам, таңғы 7:00–8:00',
+    subtitle: 'Астана үшін келесі күндерге болжам, таңғы 7:00–8:00',
     weatherTitle: 'Қазгидромет болжамы',
     chanceTitle: 'Сабақтың болмау ықтималдығы',
     chanceNote: 'Бұл — сайттың болжам мен критерийлер бойынша есебі, ресми шешім емес. Үлкен сан Астана шкаласы бойынша, кіші «ҚР бойынша» саны бүкіл Қазақстан Республикасына арналған критерийлер бойынша есептелген.',
@@ -143,19 +142,18 @@ const TEXT = {
       'Боран: жел 10 м/с және одан күшті болып, көріну нашарласа, сабақ барлық сыныптарға тоқтатылады. Қазгидромет көріну қашықтығын болжамайды, сондықтан мұндай желде ықтималдық жаяу бұрқасында 5%, кәдімгі бұрқасында 30%, күшті бұрқасында 70% деп алынған.',
       'Көктайғақ ауа райы сипаттамасында көрсетіледі, бірақ пайызға әсер етпейді: ол бойынша сабақты тоқтатудың ресми критерийі жоқ.',
       'Қазгидромет сағаттық болжам жарияламайды. Түнгі ең төмен температура алынған: таңғы 7–8-де әдетте дерлік сондай суық болады.',
-      'Болжам қателігі бүгінге 2 °C деп алынған және күн сайын 0,4 °C-қа өседі.',
-      'Каникул күндеріне ықтималдық есептелмейді. Бірінші сынып оқушыларының қосымша каникулы (2027 жылғы 8–14 ақпан) есепке кірмейді: бұл күндері қалған сыныптар оқиды.',
+      'Болжам қателігі ертеңге 2,4 °C деп алынған және күн сайын 0,4 °C-қа өседі.',
+      'Демалыс күндеріне (сенбі мен жексенбі) және каникулға ықтималдық есептелмейді. Бірінші сынып оқушыларының қосымша каникулы (2027 жылғы 8–14 ақпан) есепке кірмейді: бұл күндері қалған сыныптар оқиды.',
     ],
     officialTitle: 'iKomek 109 ресми ақпараты',
-    loading: 'Жүктелуде…',
-    updated: 'Жаңартылды: ', checked: 'Instagram тексерілді: ',
+    loading: 'Сайт жүктелуде, күте тұрыңыз…',
+    updated: 'Қазгидрометпен салыстырылды: ', checked: 'Instagram тексерілді: ',
     failed: 'Дереккөзді соңғы тексеру сәтсіз аяқталды',
     offline: 'Сайт серверімен байланыс жоқ',
-    past: ', таң өтті', sunday: ', демалыс',
     grades: g => g + ' сынып', rk: 'ҚР бойынша: ',
     noForecast: 'Өзекті ақпарат әзірге жоқ.',
     noChance: 'Болжам жоқ, есептеу мүмкін емес.',
-    holidayDay: 'Каникул',
+    holidayDay: 'Каникул', weekend: 'Демалыс',
     cancel: 'Сабақ болмайды', held: 'Сабақ өтеді',
     noDate: 'Жазба мәтінінен күні табылмады, оны фотодан тексеріңіз.',
     photo: 'iKomek 109 жазбасындағы фото',
@@ -180,12 +178,9 @@ const clock = iso => longDate(iso.slice(0, 10)) + ', ' + iso.slice(11, 16);
 const range = ([a, b], f = String) => a === b ? f(a) : f(a) + '…' + f(b);
 const deg = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n);
 
-function dayCell(row, i, now) {
+function dayCell(row) {
   const c = el('div', 'day', t.days[day(row.date).getDay()]);
-  let sub = longDate(row.date);
-  if (i === 0 && now.slice(11, 13) >= '08') sub += t.past;
-  else if (row.sunday) sub += t.sunday;
-  c.append(el('small', '', sub));
+  c.append(el('small', '', longDate(row.date)));
   return c;
 }
 function chanceCell(grades, main, other) {
@@ -200,6 +195,8 @@ function note(id, source, verb) {
   $(id).textContent = source.updated ? verb + clock(source.updated) : '';
   if (source.failed) $(id).append(el('span', 'warn', (source.updated ? '. ' : '') + t.failed));
 }
+// Источник ещё ни разу не ответил: писать «информации нет» рано.
+const loading = source => !source.updated && !source.failed;
 function show(d) {
   $('demo').hidden = !d.demo;
   $('holiday').hidden = !d.holiday;
@@ -209,20 +206,22 @@ function show(d) {
   note('posts-note', d.posts, t.checked);
 
   const w = [], c = [];
-  if (d.week.some(r => r.forecast)) d.week.forEach((r, i) => {
+  if (d.week.some(r => r.forecast)) d.week.forEach(r => {
     const a = el('div', 'row'), b = el('div', 'row'), f = r.forecast, s = r.chances;
-    a.append(dayCell(r, i, d.now)); b.append(dayCell(r, i, d.now));
+    a.append(dayCell(r)); b.append(dayCell(r));
     if (f) a.append(el('div', 'temp', range(f.temp, deg) + ' °C'), el('div', '', range(f.wind) + ' м/с'),
       el('div', 'dim desc', lang === 'kk' && f.desc_kk || f.desc));
     else a.append(el('div', 'none', t.noForecast));
     if (r.holiday) b.append(el('div', 'none', t.holidayDay));
+    else if (r.weekend) b.append(el('div', 'none', t.weekend));
     else if (s) b.append(chanceCell('0–4', s.astana['0-4']), chanceCell('0–9', s.astana['0-9'], s.rk['0-9']), chanceCell('0–11', s.astana['0-11'], s.rk['0-11']));
     else b.append(el('div', 'none', t.noChance));
     w.push(a); c.push(b);
   });
   else {
-    w.push(el('p', 'empty', t.noForecast));
-    c.push(el('p', 'empty', t.noChance));
+    const wait = loading(d.forecast);
+    w.push(el('p', 'empty', wait ? t.loading : t.noForecast));
+    c.push(el('p', 'empty', wait ? t.loading : t.noChance));
   }
   $('weather').replaceChildren(...w);
   $('chances').replaceChildren(...c);
@@ -236,7 +235,7 @@ function show(d) {
     card.append(el('p', 'text', p.caption));
     return card;
   });
-  if (!posts.length) { const card = el('div', 'card'); card.append(el('p', 'empty', t.noOfficial)); posts.push(card); }
+  if (!posts.length) { const card = el('div', 'card'); card.append(el('p', 'empty', loading(d.posts) ? t.loading : t.noOfficial)); posts.push(card); }
   const link = el('a', '', t.link);
   link.href = 'https://www.instagram.com/ikomek109/'; link.target = '_blank'; link.rel = 'noopener';
   const foot = el('p', 'dim'); foot.style.marginTop = '12px'; foot.append(link);

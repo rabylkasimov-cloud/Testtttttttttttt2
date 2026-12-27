@@ -25,8 +25,8 @@ KK_URLS = [u.replace("/ru/", "/") for u in (WEEK_URL, NEAR_URL)]  # те же с
 INSTAGRAM_URL = "https://www.instagram.com/ikomek109/embed/"
 # Страница спрашивает этот сервер каждую секунду, а он источники — реже:
 # на ежесекундные запросы Instagram и Казгидромет отвечают блокировкой.
-FORECAST_EVERY, POSTS_EVERY = 60, 3 * 60
-RETRY_AFTER = 5 * 60
+FORECAST_EVERY, POSTS_EVERY, KAZAKH_EVERY = 15, 3 * 60, 5 * 60
+RETRY_MAX = 5 * 60
 FORECAST_MAX_AGE = 12 * 3600  # старше — считаем, что актуальных данных нет
 UA = {"User-Agent": "Mozilla/5.0"}
 
@@ -53,38 +53,53 @@ def download(url, limit=10_000_000):
         return body
 
 
-kk_cache = {"for": None, "days": {}}
+pages = {}  # адрес -> (когда получен, разобранные дни)
 
 
-def add_kazakh(days):
-    """Казахские описания; запрашиваются, только когда русские изменились."""
-    current = {d: f["desc"] for d, f in days.items()}
-    if kk_cache["for"] != current:
-        texts = {}
-        try:
-            for url in KK_URLS:
-                texts.update(core.parse_descriptions_kk(download(url).decode("utf-8", "replace")))
-            kk_cache.update({"for": current, "days": texts})
-        except Exception as e:  # страница покажет русское описание
-            print("Казгидромет, казахская версия:", e, flush=True)
-            return
-    for d, f in days.items():
-        f["desc_kk"] = kk_cache["days"].get(d)
+def load_page(url, parse):
+    """Свежая копия страницы. При ошибке в pages остаётся прошлая."""
+    pages[url] = (time.time(), parse(download(url).decode("utf-8", "replace")))
+
+
+def merged(urls):
+    """Дни из последних удачных копий; подробная страница важнее недельной."""
+    days = {}
+    for url in urls:
+        got, value = pages.get(url, (0, {}))
+        if time.time() - got < FORECAST_MAX_AGE:
+            days.update(value)
+    return days
+
+
+def add_kazakh(days, previous):
+    """Казахские описания: сразу при изменении русских и раз в KAZAKH_EVERY."""
+    changed = {d: f["desc"] for d, f in days.items()} != {d: f["desc"] for d, f in (previous or {}).items()}
+    for url in KK_URLS:
+        if changed or time.time() - pages.get(url, (0,))[0] > KAZAKH_EVERY:
+            try:
+                load_page(url, core.parse_descriptions_kk)
+            except Exception as e:
+                pages.pop(url, None)  # лучше русское описание, чем устаревшее казахское
+                print("Казгидромет, казахская версия:", e, flush=True)
+    texts = merged(KK_URLS)
+    return {d: {**f, "desc_kk": texts.get(d)} for d, f in days.items()}
 
 
 def fetch_forecast():
     """Недельный прогноз, где ближайшие дни заменены более подробным."""
-    days, error = {}, None
+    error = None
     for url in (WEEK_URL, NEAR_URL):
         try:
-            days.update(core.parse_forecast(download(url).decode("utf-8", "replace")))
+            load_page(url, core.parse_forecast)
         except Exception as e:
             print("Казгидромет:", url, e, flush=True)
             error = e
+    days = merged((WEEK_URL, NEAR_URL))
     if not days:
         raise error
-    add_kazakh(days)
-    return days
+    # Время сверки — по самой старой из двух страниц, чтобы не обещать лишнего.
+    checked = min(pages[u][0] for u in (WEEK_URL, NEAR_URL) if u in pages)
+    return add_kazakh(days, state["forecast"]["value"]), checked, error
 
 
 def find_browser():
@@ -143,22 +158,24 @@ def fetch_posts():
                 print("картинка не скачалась:", e, flush=True)
     DATA.mkdir(exist_ok=True)
     store.write_text(json.dumps(known, ensure_ascii=False, indent=1), "utf-8")
-    return list(known.values())
+    return list(known.values()), time.time(), None
 
 
 def loop(name, fetch, every):
+    pause = every
     while True:
-        ok = False
         try:
-            value = fetch()
+            value, updated, error = fetch()
             with lock:
-                state[name] = {"value": value, "updated": time.time(), "failed": False}
-            ok = True
+                state[name] = {"value": value, "updated": updated, "failed": bool(error)}
         except Exception as e:
             print(f"{name}: {type(e).__name__}: {e}", flush=True)
+            error = e
             with lock:
                 state[name]["failed"] = True
-        time.sleep(every if ok else RETRY_AFTER)
+        # После ошибок пауза удваивается до RETRY_MAX, чтобы источник не заблокировал.
+        pause = min(pause * 2, RETRY_MAX) if error else every
+        time.sleep(pause)
 
 
 def stamp(ts):
@@ -187,7 +204,7 @@ def load_demo():
     rows = [(-19, -17, 3, 8), (-32, -30, 3, 8), (-36, -34, 5, 10), (-29, -27, 9, 14), (-14, -12, 10, 15)]
     tomorrow = today + timedelta(days=1)
     state["forecast"].update(updated=time.time(), value={
-        (today + timedelta(days=i)).isoformat():
+        (today + timedelta(days=i + 1)).isoformat():
             {"temp": (a, b), "wind": (c, d), "desc": "вымышленные данные" + (", снег, метель" if c == 10 else ""),
              "desc_kk": "ойдан шығарылған деректер" + (", қар, бұрқасын" if c == 10 else "")}
         for i, (a, b, c, d) in enumerate(rows)})
@@ -243,7 +260,7 @@ def main():
     if args.date and not args.demo:
         a.error("--date работает только вместе с --demo")
     if args.demo:
-        demo_date = args.date or date(2027, 1, 18)  # учебная неделя, чтобы были видны шансы
+        demo_date = args.date or date(2027, 1, 17)  # впереди учебная неделя, чтобы были видны шансы
     Handler.demo = args.demo
     if args.demo:
         load_demo()

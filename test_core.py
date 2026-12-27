@@ -38,9 +38,9 @@ class Forecast(unittest.TestCase):
 
     def test_missing_days(self):
         week = core.build_week({"2027-01-27": {"temp": (-7, -5), "wind": (3, 8), "desc": ""}}, TODAY)
-        self.assertEqual(len(week), 7)
-        self.assertEqual([bool(r["forecast"]) for r in week], [False, True] + [False] * 5)
-        self.assertIsNone(week[0]["chances"])
+        self.assertEqual([r["date"] for r in week], [f"2027-01-{d}" for d in range(27, 32)] + ["2027-02-01"])
+        self.assertEqual([bool(r["forecast"]) for r in week], [True] + [False] * 5)
+        self.assertIsNone(week[1]["chances"])
 
 
     def test_kazakh(self):
@@ -59,10 +59,11 @@ class Holidays(unittest.TestCase):
 
     def test_no_chances(self):
         f = {"temp": (-40, -38), "wind": (5, 9), "desc": ""}
-        week = core.build_week({"2026-12-27": f, "2026-12-28": f}, date(2026, 12, 27))
-        self.assertTrue(week[0]["chances"])
-        self.assertIsNone(week[1]["chances"])
-        self.assertTrue(week[1]["holiday"])
+        days = {f"2026-12-{d}": f for d in range(24, 30)}
+        week = core.build_week(days, date(2026, 12, 23))  # чт, пт, сб, вс, каникулы
+        self.assertEqual([bool(r["chances"]) for r in week], [True, True, False, False, False, False])
+        self.assertEqual([r["weekend"] for r in week], [False, False, True, True, False, False])
+        self.assertEqual([r["holiday"] for r in week], [False] * 4 + [True] * 2)
 
 
 class Chance(unittest.TestCase):
