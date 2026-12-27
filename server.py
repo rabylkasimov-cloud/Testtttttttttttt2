@@ -183,15 +183,16 @@ def stamp(ts):
 
 
 def payload(demo=False):
-    today = now().date()
+    current = now()
+    today = current.date()
     with lock:
         f, p = dict(state["forecast"]), dict(state["posts"])
     fresh = f["value"] if time.time() - f["updated"] < FORECAST_MAX_AGE else None
     return {
         "demo": demo,
-        "now": now().isoformat(timespec="minutes"),
+        "now": current.isoformat(timespec="minutes"),
         "holiday": core.is_holiday(today),
-        "week": core.build_week(fresh, today),
+        "week": core.build_week(fresh, today, current.hour),
         "forecast": {"updated": stamp(f["updated"]), "failed": f["failed"]},
         "official": core.official(p["value"], today),
         "posts": {"updated": stamp(p["updated"]), "failed": p["failed"]},

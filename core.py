@@ -122,10 +122,13 @@ def chance(temp, wind, lead_days, thresholds, blizzard=0.0):
     return round(100 * (1 - (1 - cold) * (1 - blizzard)))
 
 
-def build_week(forecast, today):
-    """Шесть следующих дней; сегодняшний не показывается."""
+MORNING_ENDS = 8  # час, после которого сегодняшнее утро уже не нужно
+
+
+def build_week(forecast, today, hour=MORNING_ENDS):
+    """Шесть следующих дней, а до 8:00 — ещё и сегодняшний."""
     week = []
-    for lead in range(1, 7):
+    for lead in range(0 if hour < MORNING_ENDS else 1, 7):
         d = today + timedelta(days=lead)
         f = (forecast or {}).get(d.isoformat())
         row = {"date": d.isoformat(), "weekend": d.weekday() >= 5, "holiday": is_holiday(d),

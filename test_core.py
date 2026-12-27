@@ -50,6 +50,14 @@ class Forecast(unittest.TestCase):
             core.parse_descriptions_kk("<h1>404</h1>")
 
 
+    def test_today_until_eight(self):
+        f = {TODAY.isoformat(): {"temp": (-25, -25), "wind": (5, 9), "desc": ""}}
+        for hour, first, days in ((0, "2027-01-26", 7), (7, "2027-01-26", 7), (8, "2027-01-27", 6), (23, "2027-01-27", 6)):
+            week = core.build_week(f, TODAY, hour)
+            self.assertEqual((week[0]["date"], len(week)), (first, days), hour)
+        self.assertEqual(core.build_week(f, TODAY, 6)[0]["chances"]["astana"]["0-9"], 50)
+
+
 class Holidays(unittest.TestCase):
     def test_edges(self):
         for d, want in {"2026-12-27": False, "2026-12-28": True, "2027-01-10": True, "2027-01-11": False,
