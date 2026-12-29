@@ -61,13 +61,19 @@ p { margin:0; }
 a { color:inherit; }
 .langs { display:flex; justify-content:flex-end; gap:8px; margin-bottom:16px; }
 .langs button, .chips button { font:inherit; font-size:14px; padding:8px 14px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); cursor:pointer; }
-.langs button[aria-pressed=true], .chips button[aria-pressed=true] { background:var(--bar); border-color:var(--bar); color:var(--bg); }
-.langs button:focus-visible, .chips button:focus-visible, #find:focus-visible, .topics summary:focus-visible { outline:2px solid var(--bar); outline-offset:2px; }
+.langs button[aria-pressed=true], .chips button[aria-pressed=true], #ask-send { background:var(--bar); border-color:var(--bar); color:var(--bg); }
+.langs button:focus-visible, .chips button:focus-visible, #find:focus-visible, #question:focus-visible, .topics summary:focus-visible { outline:2px solid var(--bar); outline-offset:2px; }
 .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
 .chips button { min-height:40px; text-align:left; }
 .field { display:block; margin-top:20px; font-weight:600; }
-#find { display:block; width:100%; margin-top:8px; padding:10px 14px; font:inherit; color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:8px; }
+#find, #question { display:block; width:100%; margin-top:8px; padding:10px 14px; font:inherit; color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:8px; }
 #study-list > .chips { margin-top:24px; }
+#ask { margin-top:20px; padding:16px; }
+#ask h2 { margin:0 0 4px; }
+#ask-form { margin-top:12px; }
+#question { resize:vertical; }
+.turn { padding-top:16px; }
+.turn .q { width:fit-content; max-width:85%; margin:0 0 12px auto; padding:10px 14px; border-radius:8px; background:var(--track); white-space:pre-wrap; overflow-wrap:anywhere; }
 .topics h3 { margin:20px 0 0; font-size:16px; font-weight:600; }
 .topics .card { margin-top:8px; }
 .topics details + details { border-top:1px solid var(--line); }
@@ -75,7 +81,7 @@ a { color:inherit; }
 .topics summary small { display:block; padding-left:17px; color:var(--dim); font-size:13px; }
 .topics details[open] summary { font-weight:600; }
 .topics .body { padding:0 0 16px; overflow-wrap:anywhere; }
-.topics .body p + p { margin-top:8px; }
+.topics .body p + p, .topics .ex + p { margin-top:8px; }
 .topics .ex { margin-top:8px; padding:10px 14px; border-radius:8px; background:var(--bg); white-space:pre-wrap; }
 .topics .ex.code { font-family:Consolas, "Cascadia Mono", monospace; font-size:14px; }
 .topics sup, .topics sub { font-size:.72em; line-height:0; }
@@ -196,6 +202,16 @@ a { color:inherit; }
   <section data-page="study" hidden>
     <h1 id="study-title"></h1>
     <p class="dim" id="study-lead"></p>
+    <div class="card" id="ask">
+      <h2 id="ask-title"></h2>
+      <p class="dim" id="ask-lead"></p>
+      <div class="topics" id="talk" aria-live="polite"></div>
+      <div id="ask-form" hidden>
+        <textarea id="question" rows="2" maxlength="2000" aria-labelledby="ask-title"></textarea>
+        <div class="chips"><button type="button" id="ask-send"></button><button type="button" id="ask-new"></button></div>
+      </div>
+      <p class="dim more" id="ask-note"></p>
+    </div>
     <label class="field" for="find" id="find-label"></label>
     <input type="search" id="find" autocomplete="off">
     <div id="study-pick">
@@ -244,10 +260,31 @@ const TEXT = {
       found: (n, max) => n > max ? 'Найдено тем: ' + n + '. Показаны первые ' + max + ', уточните запрос.' : 'Найдено тем: ' + n,
       note: ['Темы и четверти взяты из ', 'типовых учебных программ (приказ № 399)', '. Объяснения написаны для этого сайта, это не текст учебника. Учитель может менять порядок тем, поэтому перед СОР и СОЧ уточните у него список. Для 1–4 классов нет музыки, труда и физкультуры.'],
     },
+    ask: {
+      title: 'ИИ-консультант',
+      lead: 'Напишите, что непонятно. ИИ объяснит тему или разберёт задание по шагам.',
+      hint: 'Например: как решать уравнения через дискриминант?',
+      send: 'Спросить', stop: 'Остановить', again: 'Новый разговор',
+      wait: 'Готовлю ответ, подождите…', topics: 'Похожие темы на сайте',
+      note: 'Отвечает программа, а не человек, и она может ошибаться: важное сверяйте с учебником. Вопросы обрабатывает сервис Claude компании Anthropic, поэтому не пишите имя, адрес, телефон и школу.',
+      off: 'Консультант ещё не подключён. Пока пользуйтесь поиском или выберите класс и предмет.',
+      ends: {
+        key: 'Консультант не подключён: ключ Claude не найден или не подходит.',
+        money: 'На счёте консультанта закончились деньги, поэтому ответить он не может.',
+        limit: 'Вопросы на сегодня закончились. Приходите завтра или найдите тему через поиск.',
+        busy: 'Сейчас слишком много запросов. Попробуйте через минуту.',
+        offline: 'Связь с ИИ прервалась. Проверьте интернет и спросите ещё раз.',
+        refusal: 'На этот вопрос ИИ ответить не может. Напишите его по-другому или спросите учителя.',
+        cut: 'Ответ получился слишком длинным и оборвался. Напишите «продолжай».',
+        error: 'Ответ не получен. Попробуйте позже.',
+        stopped: 'Ответ остановлен.',
+      },
+    },
     examsGroup: 'Экзамены', grade9: '9 класс', grade10: '10 класс', grade11: '11 класс',
     factsTitle: 'Главное',
     scenes: {
       study: [['1–11 классы и ЕНТ', 'все четверти'], ['Объяснения к СОР и СОЧ', 'больше 1000 тем'], ['Теорема Пифагора', 'a² + b² = c²'], ['«Абай жолы»', 'герои и главная мысль']],
+      ask: ['ИИ-консультант', 'разберёт задание по шагам'],
       left: 'До первого экзамена',
       exam9: [['Одна или две «2» на экзаменах', 'пересдача в школе'], ['«3» за четверти и «5» на экзамене', 'итог «4»']],
       exam9bars: ['Оценки за четверти', 'Экзамен'],
@@ -401,10 +438,31 @@ const TEXT = {
       found: (n, max) => n > max ? 'Табылған тақырып: ' + n + '. Алғашқы ' + max + '-ы көрсетілді, сұрауды нақтылаңыз.' : 'Табылған тақырып: ' + n,
       note: ['Тақырыптар мен тоқсандар ', 'үлгілік оқу бағдарламаларынан (№ 399 бұйрық)', ' алынды. Түсіндірмелер осы сайт үшін жазылған, оқулық мәтіні емес. Мұғалім тақырыптардың ретін өзгерте алады, сондықтан БЖБ мен ТЖБ алдында тізімді одан нақтылаңыз. 1–4-сыныптарға музыка, еңбек және дене шынықтыру енгізілмеген.'],
     },
+    ask: {
+      title: 'ЖИ-кеңесші',
+      lead: 'Түсініксіз жерін жазыңыз. Жасанды интеллект (ЖИ) тақырыпты түсіндіреді немесе тапсырманы қадамдап талдайды.',
+      hint: 'Мысалы: теңдеуді дискриминант арқылы қалай шешеді?',
+      send: 'Сұрау', stop: 'Тоқтату', again: 'Жаңа әңгіме',
+      wait: 'Жауап дайындалып жатыр, күте тұрыңыз…', topics: 'Сайттағы ұқсас тақырыптар',
+      note: 'Жауапты адам емес, бағдарлама береді, ол қателесуі мүмкін: маңыздысын оқулықтан тексеріңіз. Сұрақтарды Anthropic компаниясының Claude қызметі өңдейді, сондықтан атыңызды, мекенжайыңызды, телефоныңызды және мектебіңізді жазбаңыз.',
+      off: 'Кеңесші әлі қосылмаған. Әзірге іздеуді пайдаланыңыз немесе сынып пен пәнді таңдаңыз.',
+      ends: {
+        key: 'Кеңесші қосылмаған: Claude кілті табылмады немесе жарамсыз.',
+        money: 'Кеңесшінің шотындағы ақша таусылды, сондықтан ол жауап бере алмайды.',
+        limit: 'Бүгінгі сұрақтардың шегі бітті. Ертең келіңіз немесе тақырыпты іздеу арқылы табыңыз.',
+        busy: 'Қазір сұраныс тым көп. Бір минуттан кейін қайталап көріңіз.',
+        offline: 'ЖИ-мен байланыс үзілді. Интернетті тексеріп, қайта сұраңыз.',
+        refusal: 'ЖИ бұл сұраққа жауап бере алмайды. Сұрақты басқаша жазыңыз немесе мұғалімнен сұраңыз.',
+        cut: 'Жауап тым ұзақ болып, үзіліп қалды. «Жалғастыр» деп жазыңыз.',
+        error: 'Жауап алынбады. Кейінірек қайталап көріңіз.',
+        stopped: 'Жауап тоқтатылды.',
+      },
+    },
     examsGroup: 'Емтихандар', grade9: '9-сынып', grade10: '10-сынып', grade11: '11-сынып',
     factsTitle: 'Ең маңыздысы',
     scenes: {
       study: [['1–11-сыныптар және ҰБТ', 'барлық тоқсан'], ['БЖБ мен ТЖБ-ға түсіндірме', '1000-нан астам тақырып'], ['Пифагор теоремасы', 'a² + b² = c²'], ['«Абай жолы»', 'кейіпкерлер мен негізгі ой']],
+      ask: ['ЖИ-кеңесші', 'тапсырманы қадамдап талдайды'],
       left: 'Бірінші емтиханға дейін',
       exam9: [['Емтихандардан бір немесе екі «2»', 'мектепте қайта тапсыру'], ['Тоқсандардан «3», емтиханнан «5»', 'қорытынды «4»']],
       exam9bars: ['Тоқсандық бағалар', 'Емтихан'],
@@ -723,7 +781,10 @@ function parseTopics(text, subject) {
     } else if (row === '~') side = topic.kk;
     else if (row) side.rows.push(row);
   }
-  for (const x of list) x.all = plain([x.part.ru, x.part.kk, ...[x.ru, x.kk].flatMap(s => [s.name, ...s.rows])].join(' '));
+  for (const x of list) {
+    x.title = plain(x.ru.name + ' ' + x.kk.name);
+    x.all = plain([x.part.ru, x.part.kk, ...[x.ru, x.kk].flatMap(s => [s.name, ...s.rows])].join(' '));
+  }
   return list;
 }
 // Для поиска: слова через пробел, без ё и казахских букв (можно писать на русской раскладке), H₂O как h2o.
@@ -750,21 +811,25 @@ function rich(tag, cls, text) {
     /^[\^_]\{.*\}$/.test(s) ? el(s[0] === '^' ? 'sup' : 'sub', '', s.slice(2, -1)) : s));
   return e;
 }
+const whereIs = x => x.subject[lang === 'kk' ? 4 : 3] + (x.quarter ? ', ' + t.study.part(x.grade, x.quarter) : '');
+// Абзацы объяснения; строки подряд с «> » складываются в один пример.
+function explain(rows, cls) {
+  const out = [];
+  let example = [];
+  const flush = () => { if (example.length) out.push(rich('div', cls, example.join('\n'))); example = []; };
+  for (const row of rows) {
+    if (row.startsWith('> ')) example.push(row.slice(2));
+    else { flush(); out.push(rich('p', '', row)); }
+  }
+  flush();
+  return out;
+}
 function topicCard(topics, where) {
   const card = el('div', 'card');
   card.append(...topics.map(x => {
     const box = el('details'), head = rich('summary', '', x[lang].name), body = el('div', 'body');
-    if (where) head.append(el('small', '', x.subject[lang === 'kk' ? 4 : 3] + (x.quarter ? ', ' + t.study.part(x.grade, x.quarter) : '')));
-    let example = [];
-    const flush = () => {
-      if (example.length) body.append(rich('div', x.subject[0] === 'informatics' ? 'ex code' : 'ex', example.join('\n')));
-      example = [];
-    };
-    for (const row of x[lang].rows) {
-      if (row.startsWith('> ')) example.push(row.slice(2));
-      else { flush(); body.append(rich('p', '', row)); }
-    }
-    flush();
+    if (where) head.append(el('small', '', whereIs(x)));
+    body.append(...explain(x[lang].rows, x.subject[0] === 'informatics' ? 'ex code' : 'ex'));
     box.append(head, body);
     return box;
   }));
@@ -838,10 +903,7 @@ async function renderStudy(keep) {
       const all = (await Promise.all(SUBJECTS.map(topicsOf))).flat().map(topic => ({ topic, hits: hits(roots, topic.all) }));
       const best = Math.max(...all.map(a => a.hits)), exact = best === words.length;
       // Сначала темы, где слова стоят в названии, потом те, где слова совпали целиком.
-      const rank = topic => {
-        const name = plain(topic.ru.name + ' ' + topic.kk.name);
-        return hits(words, name) * 3 + hits(roots, name) * 2 + hits(words, topic.all);
-      };
+      const rank = topic => hits(words, topic.title) * 3 + hits(roots, topic.title) * 2 + hits(words, topic.all);
       const found = best ? all.filter(a => a.hits === best).map(a => a.topic).sort((a, b) => rank(b) - rank(a)) : [];
       show = found.length ? [el('p', 'dim more', (exact ? '' : x.similar) + x.found(found.length, FOUND_MAX)), topicCard(found.slice(0, FOUND_MAX), true)]
         : [el('p', 'empty', x.nothing)];
@@ -858,6 +920,109 @@ async function renderStudy(keep) {
 let findTimer;
 $('find').addEventListener('input', () => { clearTimeout(findTimer); findTimer = setTimeout(renderStudy, 250); });
 if (!GRADES.includes(study.grade) || !SUBJECTS.some(s => s[0] === study.subject && inGrade(s))) study = { grade: null, subject: null };
+
+// ИИ-консультант. Разговор живёт, пока открыта страница, и нигде не сохраняется.
+let talk = [], asking = null;
+// Слова из вопросов, которые ничего не говорят о теме (без ё и казахских букв, как после plain).
+const EMPTY = new Set(('а б в во да до ее если есть еще же за и из или им их к как какая какие какой каком когда ко кто куда ли меня мне можно мой мы на надо найди найти не нет ни но нужно о об он она они от по при с со так такое там то ты у что чем чему это я '
+  + 'где зачем почему сколько был была были быть будет объясни объясните расскажи расскажите напиши покажи помоги помогите реши решать решить посчитать тема тему вопрос пример примеры задача задачи задачу '
+  + 'пожалуйста понял поняла понимаю понять проще просто коротко подробнее отличается отличаются отличие разница очень привет спасибо '
+  + 'не деген калай кандай кайсы ким кашан кайда неге канша тусиндир тусиндириниз тусинбедим тусиндириш айт айтшы жаз комектес комектесиниз комектесши шеш шешу шешеди шешемин мысал есеп есепти такырып такырыпты сурак '
+  + 'маган мен сен сиз ол бул осы жане ушин туралы керек болады бар жок рахмет салем а an and are do does for how in is of the to what').split(' '));
+// Темы, о которых спрашивают: редкие слова весят больше частых, слово в названии важнее слова в тексте.
+async function related(question) {
+  const all = (await Promise.all(SUBJECTS.map(topicsOf))).flat();
+  const words = [...new Set(plain(question).split(' ').filter(w => w && !EMPTY.has(w)).map(root))]
+    .map(w => ' ' + w).map(w => [w, Math.log(all.length / (all.filter(x => x.all.includes(w)).length || all.length))]);
+  const found = all.map(x => {
+    let score = 0;
+    for (const [w, weight] of words) score += x.title.includes(w) ? weight * 3 : x.all.includes(w) ? weight : 0;
+    return [x, x.subject[0] === study.subject && x.grade === +study.grade ? score * 1.3 : score];
+  }).filter(([, score]) => score > 9).sort((a, b) => b[1] - a[1]);
+  return found.filter(([, score]) => score > found[0][1] / 2).slice(0, 5).map(([x]) => x);
+}
+function notesFor(topics) {
+  const subject = SUBJECTS.find(s => s[0] === study.subject);
+  return ['Язык сайта: ' + (lang === 'kk' ? 'казахский' : 'русский') + '.',
+    study.grade ? 'Ученик выбрал: ' + (study.grade === 'ent' ? 'ЕНТ' : study.grade + ' класс') + ', ' + subject[3] + '.' : 'Класс и предмет не выбраны.',
+    topics.length ? 'Темы сайта, которые нашёл поиск:' : 'Подходящих тем на сайте поиск не нашёл.',
+    ...topics.flatMap(x => ['', 'Тема: ' + x[lang].name + ' (' + whereIs(x) + ')', ...x[lang].rows])].join('\n').slice(0, 20000);
+}
+function drawTurn(turn) {
+  const x = t.ask, busy = turn.stop === 'wait', body = el('div', 'body');
+  const rows = turn.a.split('\n').map(s => s.trim().replace(/\*\*|^#+ /g, '').replace(/^[-*] /, '• ')).filter(Boolean);
+  body.append(...explain(rows, 'ex'));
+  if (busy && !turn.a) body.append(el('p', 'dim', x.wait));
+  if (x.ends[turn.stop]) body.append(el('p', turn.stop === 'stopped' || turn.stop === 'cut' ? 'dim' : 'warn', x.ends[turn.stop]));
+  turn.box.setAttribute('aria-busy', busy); // диктор прочитает ответ целиком, а не по слогам
+  turn.box.replaceChildren(el('p', 'q', turn.q), body);
+  if (!busy && turn.topics.length) turn.box.append(el('p', 'dim', x.topics), topicCard(turn.topics.slice(0, 3), true));
+}
+function renderAsk() {
+  const x = t.ask, on = !!data?.tutor;
+  $('ask-title').textContent = x.title;
+  $('ask-lead').textContent = x.lead;
+  $('question').placeholder = x.hint;
+  $('ask-send').textContent = asking ? x.stop : x.send;
+  $('ask-new').textContent = x.again;
+  $('ask-new').hidden = !talk.length;
+  $('ask-form').hidden = !on;
+  $('ask-note').textContent = on ? x.note : data ? x.off : t.loading;
+}
+async function ask(q) {
+  const stop = asking = new AbortController(), turn = { q, a: '', stop: 'wait', topics: [], box: el('div', 'turn') };
+  const past = talk.filter(x => x.a).slice(-9);
+  talk.push(turn);
+  drawTurn(turn);
+  $('talk').append(turn.box);
+  renderAsk();
+  try {
+    turn.topics = await related(q).catch(() => []);
+    turn.notes = notesFor(turn.topics);
+    const r = await fetch('/api/ask', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: stop.signal,
+      body: JSON.stringify({ turns: [...past, turn].map(({ q, notes, a }) => ({ q, notes, a })) }),
+    });
+    if (!r.ok) throw new Error(r.status);
+    const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
+    for (let rest = ''; ;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      const rows = (rest + value).split('\n');
+      rest = rows.pop();
+      for (const part of rows.map(s => JSON.parse(s))) {
+        if (part.text) turn.a += part.text;
+        else turn.stop = part.stop;
+      }
+      drawTurn(turn);
+    }
+    if (turn.stop === 'wait') turn.stop = 'offline';
+  } catch { turn.stop = stop.signal.aborted ? 'stopped' : 'offline'; }
+  if (turn.stop === 'refusal') turn.a = ''; // начало такого ответа показывать нельзя
+  drawTurn(turn);
+  if (asking === stop) asking = null;
+  renderAsk();
+}
+function sendQuestion() {
+  const q = $('question').value.trim();
+  if (!q) return $('question').focus();
+  $('question').value = '';
+  ask(q);
+}
+$('ask-send').addEventListener('click', () => asking ? asking.abort() : sendQuestion());
+$('question').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return;
+  e.preventDefault();
+  if (!asking) sendQuestion();
+});
+$('ask-new').addEventListener('click', () => {
+  asking?.abort();
+  asking = null;
+  talk = [];
+  $('talk').replaceChildren();
+  renderAsk();
+  $('question').focus();
+});
 
 // Анимация на главной: по кругу показывает вкладки каталога. Погода и шансы отмены в ней выдуманы.
 function line(...parts) {
@@ -888,7 +1053,7 @@ const SCENES = {
   forecast: () => [line(t.days[1], '−19…−17 °C', '3…8 м/с'), line(t.days[2], '−32…−30 °C', '3…8 м/с'),
     percentBars(['0–4', '0–9', '0–11'].map(t.grades), [98, 87, 45])],
   holidays: () => (data ? data.calendar : []).filter(c => c[0] !== 'first').map(c => line(t.kinds[c[0]], calendarDays(c))),
-  study: () => lines(t.scenes.study),
+  study: () => lines(data?.tutor ? [t.scenes.ask, ...t.scenes.study.slice(0, 3)] : t.scenes.study),
   exam9: () => [line(t.scenes.left, untilExam(EXAM_DATES.exam9[0])), ...lines(t.scenes.exam9), percentBars(t.scenes.exam9bars, [70, 30])],
   exam10: () => [...lines(t.scenes.exam10), percentBars(t.scenes.exam10bars, [50, 25, 25])],
   exam11: () => [...lines(t.scenes.exam11), bars([0, 1, 4].map((k, i) => [t.scenes.exam11bars[i], t.ent.scores[k][1], t.ent.scores[k][1] / 1.4]))],
@@ -987,6 +1152,8 @@ function setLang(next) {
   document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === lang));
   renderExams();
   renderStudy(true);
+  renderAsk();
+  talk.forEach(drawTurn);
   if (data) show(data);
   buildShow();
 }
@@ -1017,7 +1184,7 @@ let last = '';
 async function load() {
   try {
     const text = await (await fetch('/api/data')).text();
-    if (text !== last) { const first = !data; data = JSON.parse(text); show(data); if (first) buildShow(); last = text; }
+    if (text !== last) { const first = !data; data = JSON.parse(text); show(data); renderAsk(); if (first) buildShow(); last = text; }
   } catch { last = ''; $('weather-note').replaceChildren(el('span', 'warn', t.offline)); }
   setTimeout(load, 1000);
 }

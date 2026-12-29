@@ -8,12 +8,14 @@ import tempfile
 import threading
 import time
 import urllib.request
+from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlparse
 
 import core
+import tutor
 
 ROOT = Path(__file__).parent
 DATA = ROOT / "data"
@@ -27,6 +29,7 @@ INSTAGRAM_URL = "https://www.instagram.com/ikomek109/embed/"
 # на ежесекундные запросы Instagram и Казгидромет отвечают блокировкой.
 FORECAST_EVERY, POSTS_EVERY, KAZAKH_EVERY = 15, 3 * 60, 5 * 60
 RETRY_MAX = 5 * 60
+ASK_MAX = 1_000_000  # байт в вопросе консультанту вместе с разговором
 FORECAST_MAX_AGE = 12 * 3600  # старше — считаем, что актуальных данных нет
 UA = {"User-Agent": "Mozilla/5.0"}
 
@@ -190,6 +193,7 @@ def payload(demo=False):
     fresh = f["value"] if time.time() - f["updated"] < FORECAST_MAX_AGE else None
     return {
         "demo": demo,
+        "tutor": bool(tutor.read_key()),
         "now": current.isoformat(timespec="minutes"),
         "holiday": core.is_holiday(today),
         "calendar": core.CALENDAR,
@@ -251,6 +255,32 @@ class Handler(BaseHTTPRequestHandler):
             if f.suffix == ".txt" and f.is_file():
                 return self.reply(f.read_bytes(), "text/plain; charset=utf-8")
         self.reply("Не найдено", "text/plain; charset=utf-8", 404)
+
+    def do_POST(self):
+        """Вопрос ИИ-консультанту. Ответ уходит строками JSON по мере появления."""
+        if urlparse(self.path).path != "/api/ask":
+            return self.reply("Не найдено", "text/plain; charset=utf-8", 404)
+        # Чужие сайты не могут отправить сюда JSON из браузера ученика и потратить деньги на счёте.
+        if self.headers.get_content_type() != "application/json":
+            return self.reply("Нужен JSON", "text/plain; charset=utf-8", 415)
+        try:
+            size = int(self.headers.get("Content-Length", ""))
+            if not 0 < size <= ASK_MAX:
+                raise ValueError("неверный размер")
+            talk = tutor.messages(json.loads(self.rfile.read(size))["turns"])
+        except (ValueError, KeyError, TypeError):
+            return self.reply("Неверный вопрос", "text/plain; charset=utf-8", 400)
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        with closing(tutor.answer(talk)) as parts:
+            try:
+                for part in parts:
+                    self.wfile.write(json.dumps(part).encode() + b"\n")
+            except ConnectionError:
+                pass  # ученик нажал «Стоп» или закрыл страницу: closing обрывает и запрос к ИИ
 
     def log_message(self, *args):
         pass
