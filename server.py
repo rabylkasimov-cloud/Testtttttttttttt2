@@ -246,6 +246,10 @@ class Handler(BaseHTTPRequestHandler):
             f = MEDIA / Path(path).name
             if f.suffix == ".jpg" and f.is_file():
                 return self.reply(f.read_bytes(), "image/jpeg")
+        if path.startswith("/topics/"):
+            f = ROOT / "topics" / Path(path).name
+            if f.suffix == ".txt" and f.is_file():
+                return self.reply(f.read_bytes(), "text/plain; charset=utf-8")
         self.reply("Не найдено", "text/plain; charset=utf-8", 404)
 
     def log_message(self, *args):

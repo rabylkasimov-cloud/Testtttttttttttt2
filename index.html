@@ -60,9 +60,25 @@ p { margin:0; }
 .more { margin-top:12px; font-size:14px; }
 a { color:inherit; }
 .langs { display:flex; justify-content:flex-end; gap:8px; margin-bottom:16px; }
-.langs button { font:inherit; font-size:14px; padding:8px 14px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); cursor:pointer; }
-.langs button[aria-pressed=true] { background:var(--bar); border-color:var(--bar); color:var(--bg); }
-.langs button:focus-visible { outline:2px solid var(--bar); outline-offset:2px; }
+.langs button, .chips button { font:inherit; font-size:14px; padding:8px 14px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); cursor:pointer; }
+.langs button[aria-pressed=true], .chips button[aria-pressed=true] { background:var(--bar); border-color:var(--bar); color:var(--bg); }
+.langs button:focus-visible, .chips button:focus-visible, #find:focus-visible, .topics summary:focus-visible { outline:2px solid var(--bar); outline-offset:2px; }
+.chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.chips button { min-height:40px; text-align:left; }
+.field { display:block; margin-top:20px; font-weight:600; }
+#find { display:block; width:100%; margin-top:8px; padding:10px 14px; font:inherit; color:var(--ink); background:var(--card); border:1px solid var(--line); border-radius:8px; }
+#study-list > .chips { margin-top:24px; }
+.topics h3 { margin:20px 0 0; font-size:16px; font-weight:600; }
+.topics .card { margin-top:8px; }
+.topics details + details { border-top:1px solid var(--line); }
+.topics summary { padding:12px 0; cursor:pointer; overflow-wrap:anywhere; }
+.topics summary small { display:block; padding-left:17px; color:var(--dim); font-size:13px; }
+.topics details[open] summary { font-weight:600; }
+.topics .body { padding:0 0 16px; overflow-wrap:anywhere; }
+.topics .body p + p { margin-top:8px; }
+.topics .ex { margin-top:8px; padding:10px 14px; border-radius:8px; background:var(--bg); white-space:pre-wrap; }
+.topics .ex.code { font-family:Consolas, "Cascadia Mono", monospace; font-size:14px; }
+.topics sup, .topics sub { font-size:.72em; line-height:0; }
 #holiday { font-size:34px; font-weight:600; text-align:center; padding:22vh 0; }
 #holiday-main { margin-top:12px; font-size:20px; font-weight:600; }
 .show { position:relative; display:grid; grid-template-columns:170px minmax(0,1fr); margin-top:24px; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; font-size:14px; user-select:none; pointer-events:none; }
@@ -126,6 +142,7 @@ a { color:inherit; }
   <a href="#main" data-t="mainTab"></a>
   <a href="#forecast" data-t="title"></a>
   <a href="#holidays" data-t="calendarTitle"></a>
+  <a href="#study" data-t="studyTab"></a>
   <div class="group" role="group" aria-labelledby="exams-title">
     <span id="exams-title" data-t="examsGroup"></span>
     <a href="#exam9" data-t="grade9"></a>
@@ -175,6 +192,21 @@ a { color:inherit; }
     <div class="card calendar" id="calendar"><p class="empty" data-t="loading"></p></div>
     <p class="dim more" data-t="summerNote"></p>
   </section>
+  <!-- Тексты тем лежат в topics/*.txt, список предметов в SUBJECTS -->
+  <section data-page="study" hidden>
+    <h1 id="study-title"></h1>
+    <p class="dim" id="study-lead"></p>
+    <label class="field" for="find" id="find-label"></label>
+    <input type="search" id="find" autocomplete="off">
+    <div id="study-pick">
+      <p class="field" id="grade-label"></p>
+      <div class="chips" id="grades" role="group" aria-labelledby="grade-label"></div>
+      <p class="field" id="subject-label"></p>
+      <div class="chips" id="subjects" role="group" aria-labelledby="subject-label"></div>
+    </div>
+    <div class="topics" id="study-list" aria-live="polite"></div>
+    <p class="dim more" id="study-note"></p>
+  </section>
   <!-- Разделы про экзамены заполняет renderExams() -->
   <section data-page="exam9" id="exam9-page" hidden></section>
   <section data-page="exam10" id="exam10-page" hidden></section>
@@ -199,9 +231,23 @@ const TEXT = {
     kinds: { autumn: 'Осенние каникулы', winter: 'Зимние каникулы', first: 'Дополнительные каникулы, только 1 классы', spring: 'Весенние каникулы', summer: 'Летние каникулы' },
     span: (a, b, y1, y2) => a + (y1 === y2 ? '' : ' ' + y1) + ' – ' + b + ' ' + y2,
     count: n => n + (n % 10 === 1 && n % 100 !== 11 ? ' день' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? ' дня' : ' дней'),
+    studyTab: 'Подготовка',
+    study: {
+      title: 'Подготовка к СОР, СОЧ и ЕНТ',
+      lead: 'Короткие объяснения тем школьной программы. Нажмите на тему, чтобы её открыть.',
+      find: 'Поиск по всем предметам', hint: 'Например: теорема Пифагора',
+      grade: 'Класс', subject: 'Предмет', ent: 'ЕНТ',
+      part: (g, q) => g + ' класс' + (q ? ', ' + q + ' четверть' : ''), quarter: q => q + ' четверть',
+      open: 'Открыть все темы', close: 'Закрыть все темы',
+      nothing: 'Ничего не найдено. Попробуйте другое слово или его начало.',
+      similar: 'Всех слов вместе нет ни в одной теме, вот похожие. ',
+      found: (n, max) => n > max ? 'Найдено тем: ' + n + '. Показаны первые ' + max + ', уточните запрос.' : 'Найдено тем: ' + n,
+      note: ['Темы и четверти взяты из ', 'типовых учебных программ (приказ № 399)', '. Объяснения написаны для этого сайта, это не текст учебника. Учитель может менять порядок тем, поэтому перед СОР и СОЧ уточните у него список. Для 1–4 классов нет музыки, труда и физкультуры.'],
+    },
     examsGroup: 'Экзамены', grade9: '9 класс', grade10: '10 класс', grade11: '11 класс',
     factsTitle: 'Главное',
     scenes: {
+      study: [['1–11 классы и ЕНТ', 'все четверти'], ['Объяснения к СОР и СОЧ', 'больше 1000 тем'], ['Теорема Пифагора', 'a² + b² = c²'], ['«Абай жолы»', 'герои и главная мысль']],
       left: 'До первого экзамена',
       exam9: [['Одна или две «2» на экзаменах', 'пересдача в школе'], ['«3» за четверти и «5» на экзамене', 'итог «4»']],
       exam9bars: ['Оценки за четверти', 'Экзамен'],
@@ -342,9 +388,23 @@ const TEXT = {
     kinds: { autumn: 'Күзгі каникул', winter: 'Қысқы каникул', first: 'Қосымша каникул, тек 1-сыныптарға', spring: 'Көктемгі каникул', summer: 'Жазғы каникул' },
     span: (a, b, y1, y2) => y1 + ' жылғы ' + a + ' – ' + (y1 === y2 ? '' : y2 + ' жылғы ') + b,
     count: n => n + ' күн',
+    studyTab: 'Дайындық',
+    study: {
+      title: 'БЖБ, ТЖБ және ҰБТ-ға дайындық',
+      lead: 'Мектеп бағдарламасындағы тақырыптардың қысқаша түсіндірмесі. Ашу үшін тақырыпты басыңыз.',
+      find: 'Барлық пән бойынша іздеу', hint: 'Мысалы: Пифагор теоремасы',
+      grade: 'Сынып', subject: 'Пән', ent: 'ҰБТ',
+      part: (g, q) => g + '-сынып' + (q ? ', ' + q + '-тоқсан' : ''), quarter: q => q + '-тоқсан',
+      open: 'Барлық тақырыпты ашу', close: 'Барлық тақырыпты жабу',
+      nothing: 'Ештеңе табылмады. Басқа сөзді немесе сөздің басын жазып көріңіз.',
+      similar: 'Барлық сөз бірге кездесетін тақырып жоқ, ұқсастары мынау. ',
+      found: (n, max) => n > max ? 'Табылған тақырып: ' + n + '. Алғашқы ' + max + '-ы көрсетілді, сұрауды нақтылаңыз.' : 'Табылған тақырып: ' + n,
+      note: ['Тақырыптар мен тоқсандар ', 'үлгілік оқу бағдарламаларынан (№ 399 бұйрық)', ' алынды. Түсіндірмелер осы сайт үшін жазылған, оқулық мәтіні емес. Мұғалім тақырыптардың ретін өзгерте алады, сондықтан БЖБ мен ТЖБ алдында тізімді одан нақтылаңыз. 1–4-сыныптарға музыка, еңбек және дене шынықтыру енгізілмеген.'],
+    },
     examsGroup: 'Емтихандар', grade9: '9-сынып', grade10: '10-сынып', grade11: '11-сынып',
     factsTitle: 'Ең маңыздысы',
     scenes: {
+      study: [['1–11-сыныптар және ҰБТ', 'барлық тоқсан'], ['БЖБ мен ТЖБ-ға түсіндірме', '1000-нан астам тақырып'], ['Пифагор теоремасы', 'a² + b² = c²'], ['«Абай жолы»', 'кейіпкерлер мен негізгі ой']],
       left: 'Бірінші емтиханға дейін',
       exam9: [['Емтихандардан бір немесе екі «2»', 'мектепте қайта тапсыру'], ['Тоқсандардан «3», емтиханнан «5»', 'қорытынды «4»']],
       exam9bars: ['Тоқсандық бағалар', 'Емтихан'],
@@ -525,6 +585,7 @@ const adilet = doc => ({ ru: 'https://adilet.zan.kz/rus/docs/' + doc, kk: 'https
 const testcenter = (ru, kk) => ({ ru: `https://testcenter.kz/?page_id=${ru}&lang=ru`, kk: `https://testcenter.kz/?page_id=${kk}` });
 const URLS = {
   dates: adilet('G26HP000213'), school: adilet('V080005191_'), ent: adilet('V1700015173'), entry: adilet('V1800017650'), health: adilet('V2600040366'),
+  program: adilet('V2200029767'),
   subjects: testcenter(15562, 23189), prepare: testcenter(15094, 23376),
   trial: { ru: 'https://prob-ent.testcenter.kz/', kk: 'https://prob-ent.testcenter.kz/' },
   apply: { ru: 'https://app.testcenter.kz/', kk: 'https://app.testcenter.kz/' },
@@ -604,6 +665,200 @@ function renderExams() {
   $('exam11-page').replaceChildren(...examPage('exam11'), ...entPart(open), sourceLine('dates', 'school', 'ent', 'entry', 'health'));
 }
 
+// Подготовка. Предмет: файл в topics/, первый и последний класс, название, входит ли в ЕНТ.
+const SUBJECTS = [
+  ['ent', 0, 0, 'Формат и грамотность', 'Формат және сауаттылық', true],
+  ['primary_math', 1, 4, 'Математика', 'Математика'],
+  ['primary_rus', 1, 4, 'Русский язык и чтение', 'Орыс тілі және оқу'],
+  ['primary_kaz', 1, 4, 'Казахский язык', 'Қазақ тілі'],
+  ['primary_eng', 3, 4, 'Английский язык', 'Ағылшын тілі'],
+  ['primary_world', 1, 4, 'Естествознание и познание мира', 'Жаратылыстану және дүниетану'],
+  ['primary_ict', 1, 4, 'Цифровая грамотность', 'Цифрлық сауаттылық'],
+  ['math', 5, 6, 'Математика', 'Математика', true],
+  ['algebra', 7, 11, 'Алгебра', 'Алгебра', true],
+  ['geometry', 7, 11, 'Геометрия', 'Геометрия', true],
+  ['physics', 7, 11, 'Физика', 'Физика', true],
+  ['chemistry', 7, 11, 'Химия', 'Химия', true],
+  ['biology', 7, 11, 'Биология', 'Биология', true],
+  ['science', 5, 6, 'Естествознание', 'Жаратылыстану'],
+  ['geography', 7, 11, 'География', 'География', true],
+  ['informatics', 5, 11, 'Информатика', 'Информатика', true],
+  ['history_kz', 5, 11, 'История Казахстана', 'Қазақстан тарихы', true],
+  ['history_world', 5, 11, 'Всемирная история', 'Дүниежүзі тарихы', true],
+  ['law', 5, 11, 'Право и Конституция', 'Құқық және Конституция', true],
+  ['local', 7, 7, 'Краеведение', 'Өлкетану'],
+  ['kazakh', 5, 11, 'Казахский язык', 'Қазақ тілі', true],
+  ['kazlit', 5, 11, 'Казахская литература', 'Қазақ әдебиеті', true],
+  ['kazakh_l2', 5, 11, 'Казахский язык и литература (русские классы)', 'Қазақ тілі мен әдебиеті (орыс сыныптары)'],
+  ['russian', 5, 11, 'Русский язык', 'Орыс тілі', true],
+  ['ruslit', 5, 11, 'Русская литература', 'Орыс әдебиеті', true],
+  ['russian_l2', 5, 11, 'Русский язык и литература (казахские классы)', 'Орыс тілі мен әдебиеті (қазақ сыныптары)'],
+  ['english', 5, 11, 'Английский язык', 'Ағылшын тілі', true],
+  ['business', 10, 11, 'Основы предпринимательства и бизнеса', 'Кәсіпкерлік және бизнес негіздері'],
+  ['graphics', 10, 11, 'Графика и проектирование', 'Графика және жобалау'],
+  ['nvp', 10, 11, 'Начальная военная подготовка', 'Алғашқы әскери дайындық'],
+  ['music', 5, 6, 'Музыка', 'Музыка'],
+  ['art', 5, 9, 'Художественный труд', 'Көркем еңбек'],
+  ['pe', 5, 11, 'Физкультура', 'Дене шынықтыру'],
+];
+const GRADES = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', 'ent'];
+const FOUND_MAX = 40;
+let study = { grade: null, subject: null };
+try { study = { ...study, ...JSON.parse(localStorage.getItem('study')) }; } catch {}
+
+// Разбор файла: «# класс.четверть Раздел | Бөлім», «## Тема | Тақырып», русские строки, «~», казахские.
+function parseTopics(text, subject) {
+  const list = [];
+  let part, topic, side;
+  for (const row of text.split('\n')) {
+    if (row.startsWith('## ')) {
+      const [ru, kk] = row.slice(3).split(' | ');
+      topic = { ...part, subject, ru: { name: ru, rows: [] }, kk: { name: kk, rows: [] } };
+      side = topic.ru;
+      list.push(topic);
+    } else if (row.startsWith('# ')) {
+      const [, grade, quarter, names] = row.match(/^# (\d+)\.(\d) (.*)$/);
+      const [ru, kk] = names.split(' | ');
+      part = { grade: +grade, quarter: +quarter, part: { ru, kk } };
+    } else if (row === '~') side = topic.kk;
+    else if (row) side.rows.push(row);
+  }
+  for (const x of list) x.all = plain([x.part.ru, x.part.kk, ...[x.ru, x.kk].flatMap(s => [s.name, ...s.rows])].join(' '));
+  return list;
+}
+// Для поиска: слова через пробел, без ё и казахских букв (можно писать на русской раскладке), H₂O как h2o.
+const LIKE = { ё: 'е', ә: 'а', ғ: 'г', қ: 'к', ң: 'н', ө: 'о', ұ: 'у', ү: 'у', һ: 'х', і: 'и' };
+const plain = s => ' ' + s.normalize('NFKC').toLowerCase().replace(/[ёәғқңөұүһі]/g, c => LIKE[c]).replace(/[^\p{L}\p{N}]+/gu, ' ');
+// Слово без окончания: «проценты» находят и «процентов».
+const root = w => w.slice(0, w.length > 7 ? -3 : w.length > 5 ? -2 : w.length > 4 ? -1 : w.length);
+const files = new Map();
+function topicsOf(subject) {
+  if (!files.has(subject[0])) {
+    const wait = fetch('/topics/' + subject[0] + '.txt').then(r => {
+      if (!r.ok) throw new Error(r.status);
+      return r.text();
+    }).then(text => parseTopics(text, subject));
+    wait.catch(() => files.delete(subject[0])); // в следующий раз попробовать снова
+    files.set(subject[0], wait);
+  }
+  return files.get(subject[0]);
+}
+// ^{…} и _{…} превращаются в степень и индекс, остальное остаётся текстом.
+function rich(tag, cls, text) {
+  const e = el(tag, cls);
+  e.append(...text.split(/([\^_]\{[^{}]*\})/).map(s =>
+    /^[\^_]\{.*\}$/.test(s) ? el(s[0] === '^' ? 'sup' : 'sub', '', s.slice(2, -1)) : s));
+  return e;
+}
+function topicCard(topics, where) {
+  const card = el('div', 'card');
+  card.append(...topics.map(x => {
+    const box = el('details'), head = rich('summary', '', x[lang].name), body = el('div', 'body');
+    if (where) head.append(el('small', '', x.subject[lang === 'kk' ? 4 : 3] + (x.quarter ? ', ' + t.study.part(x.grade, x.quarter) : '')));
+    let example = [];
+    const flush = () => {
+      if (example.length) body.append(rich('div', x.subject[0] === 'informatics' ? 'ex code' : 'ex', example.join('\n')));
+      example = [];
+    };
+    for (const row of x[lang].rows) {
+      if (row.startsWith('> ')) example.push(row.slice(2));
+      else { flush(); body.append(rich('p', '', row)); }
+    }
+    flush();
+    box.append(head, body);
+    return box;
+  }));
+  return card;
+}
+function topicList(topics) {
+  const out = [];
+  const toggle = el('button', '', t.study.open), bar = el('div', 'chips');
+  toggle.type = 'button';
+  toggle.addEventListener('click', () => {
+    const all = [...$('study-list').querySelectorAll('details')], open = all.some(d => !d.open);
+    all.forEach(d => { d.open = open; });
+    toggle.textContent = open ? t.study.close : t.study.open;
+  });
+  bar.append(toggle);
+  out.push(bar);
+  let when = '', name = '', group = [];
+  const flush = () => { if (group.length) out.push(topicCard(group)); group = []; };
+  for (const x of topics) {
+    const w = !x.quarter ? '' : study.grade === 'ent' ? t.study.part(x.grade, x.quarter) : t.study.quarter(x.quarter);
+    if (w !== when || x.part[lang] !== name) {
+      flush();
+      if (w && w !== when) out.push(el('h2', '', w));
+      out.push(rich('h3', '', x.part[lang]));
+      when = w; name = x.part[lang];
+    }
+    group.push(x);
+  }
+  flush();
+  return out;
+}
+const inGrade = s => study.grade === 'ent' ? s[5] : +study.grade >= s[1] && +study.grade <= s[2];
+function chip(text, on, click) {
+  const b = el('button', '', text);
+  b.type = 'button';
+  b.setAttribute('aria-pressed', on);
+  b.addEventListener('click', click);
+  return b;
+}
+function pick(change) {
+  study = { ...study, ...change };
+  if (study.grade && !SUBJECTS.some(s => s[0] === study.subject && inGrade(s))) study.subject = SUBJECTS.find(inGrade)[0];
+  try { localStorage.setItem('study', JSON.stringify(study)); } catch {}
+  renderStudy();
+}
+let studyRun = 0;
+async function renderStudy(keep) {
+  const run = ++studyRun, x = t.study, list = $('study-list'), words = plain($('find').value).split(' ').filter(Boolean);
+  const focus = document.activeElement?.closest('#grades, #subjects')?.id;
+  const opened = keep ? [...list.querySelectorAll('details')].map(d => d.open) : [];
+  $('study-title').textContent = x.title;
+  $('study-lead').textContent = x.lead;
+  $('find-label').textContent = x.find;
+  $('find').placeholder = x.hint;
+  $('grade-label').textContent = x.grade;
+  $('subject-label').textContent = x.subject;
+  $('study-note').replaceChildren(x.note[0], outLink('program', x.note[1]), x.note[2]);
+  $('grades').replaceChildren(...GRADES.map(g => chip(g === 'ent' ? x.ent : g, g === study.grade, () => pick({ grade: g }))));
+  $('subject-label').hidden = $('subjects').hidden = !study.grade;
+  $('subjects').replaceChildren(...(study.grade ? SUBJECTS.filter(inGrade) : [])
+    .map(s => chip(s[lang === 'kk' ? 4 : 3], s[0] === study.subject, () => pick({ subject: s[0] }))));
+  if (focus) $(focus).querySelector('[aria-pressed=true]')?.focus({ preventScroll: true });
+  $('study-pick').hidden = words.length > 0;
+  if (!words.length && !study.grade) return list.replaceChildren();
+
+  const wait = setTimeout(() => { if (run === studyRun) list.replaceChildren(el('p', 'empty', t.loading)); }, 150);
+  let show;
+  try {
+    if (words.length) {
+      const roots = words.map(root), hits = (list, where) => list.filter(w => where.includes(' ' + w)).length;
+      const all = (await Promise.all(SUBJECTS.map(topicsOf))).flat().map(topic => ({ topic, hits: hits(roots, topic.all) }));
+      const best = Math.max(...all.map(a => a.hits)), exact = best === words.length;
+      // Сначала темы, где слова стоят в названии, потом те, где слова совпали целиком.
+      const rank = topic => {
+        const name = plain(topic.ru.name + ' ' + topic.kk.name);
+        return hits(words, name) * 3 + hits(roots, name) * 2 + hits(words, topic.all);
+      };
+      const found = best ? all.filter(a => a.hits === best).map(a => a.topic).sort((a, b) => rank(b) - rank(a)) : [];
+      show = found.length ? [el('p', 'dim more', (exact ? '' : x.similar) + x.found(found.length, FOUND_MAX)), topicCard(found.slice(0, FOUND_MAX), true)]
+        : [el('p', 'empty', x.nothing)];
+    } else {
+      const topics = await topicsOf(SUBJECTS.find(s => s[0] === study.subject));
+      show = topicList(topics.filter(topic => study.grade === 'ent' || topic.grade === +study.grade));
+    }
+  } catch { show = [el('p', 'empty warn', t.offline)]; }
+  clearTimeout(wait);
+  if (run !== studyRun) return; // пока файл загружался, выбрали другое
+  list.replaceChildren(...show);
+  [...list.querySelectorAll('details')].forEach((d, i) => { d.open = !!opened[i]; });
+}
+let findTimer;
+$('find').addEventListener('input', () => { clearTimeout(findTimer); findTimer = setTimeout(renderStudy, 250); });
+if (!GRADES.includes(study.grade) || !SUBJECTS.some(s => s[0] === study.subject && inGrade(s))) study = { grade: null, subject: null };
+
 // Анимация на главной: по кругу показывает вкладки каталога. Погода и шансы отмены в ней выдуманы.
 function line(...parts) {
   const e = el('div', 'line');
@@ -633,6 +888,7 @@ const SCENES = {
   forecast: () => [line(t.days[1], '−19…−17 °C', '3…8 м/с'), line(t.days[2], '−32…−30 °C', '3…8 м/с'),
     percentBars(['0–4', '0–9', '0–11'].map(t.grades), [98, 87, 45])],
   holidays: () => (data ? data.calendar : []).filter(c => c[0] !== 'first').map(c => line(t.kinds[c[0]], calendarDays(c))),
+  study: () => lines(t.scenes.study),
   exam9: () => [line(t.scenes.left, untilExam(EXAM_DATES.exam9[0])), ...lines(t.scenes.exam9), percentBars(t.scenes.exam9bars, [70, 30])],
   exam10: () => [...lines(t.scenes.exam10), percentBars(t.scenes.exam10bars, [50, 25, 25])],
   exam11: () => [...lines(t.scenes.exam11), bars([0, 1, 4].map((k, i) => [t.scenes.exam11bars[i], t.ent.scores[k][1], t.ent.scores[k][1] / 1.4]))],
@@ -730,6 +986,7 @@ function setLang(next) {
   $('how').replaceChildren(...t.how.map(line => el('li', '', line)));
   document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === lang));
   renderExams();
+  renderStudy(true);
   if (data) show(data);
   buildShow();
 }

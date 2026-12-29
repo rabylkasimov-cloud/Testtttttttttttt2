@@ -1,5 +1,10 @@
 """Обновление прогноза без сети: ответы Казгидромета подменяются."""
+import re
+import threading
 import unittest
+import urllib.error
+import urllib.request
+from http.server import ThreadingHTTPServer
 from unittest import mock
 
 import server
@@ -52,6 +57,54 @@ class Refresh(unittest.TestCase):
         self.web = dict.fromkeys(self.web)
         with self.assertRaises(OSError):
             self.fetch()
+
+
+class Topics(unittest.TestCase):
+    """Тексты вкладки «Подготовка»: формат файлов и их выдача."""
+    FILES = sorted((server.ROOT / "topics").glob("*.txt"))
+
+    def test_format(self):
+        for f in self.FILES:
+            blocks = re.split(r"\n(?=##? )", f.read_bytes().decode("utf-8").rstrip("\n"))
+            self.assertTrue(blocks[0].startswith("# "), f.name)
+            for block in blocks:
+                head, *rows = block.split("\n")
+                with self.subTest(file=f.name, block=head):
+                    self.assertEqual(head.count(" | "), 1)
+                    if head.startswith("# "):
+                        self.assertRegex(head, r"^# ([1-9]|1[01])\.[0-4] ")
+                        self.assertEqual(rows, [])
+                        continue
+                    self.assertEqual(rows.count("~"), 1)
+                    ru, kk = rows[:rows.index("~")], rows[rows.index("~") + 1:]
+                    self.assertTrue(ru and all(ru + kk))
+                    self.assertEqual([r.startswith("> ") for r in ru], [r.startswith("> ") for r in kk])
+                    self.assertNotRegex(block, r"[\^_]\{[^{}]*(\{|\n)")
+                    self.assertNotRegex(block, r"[A-Za-z][А-яЁёӘ-ӿ]|[А-яЁёӘ-ӿ][A-Za-z]")
+
+    def test_subjects_match_files(self):
+        page = (server.ROOT / "index.html").read_text("utf-8")
+        listed = re.findall(r"^  \['(\w+)', (\d+), (\d+), ", page, re.M)
+        self.assertEqual(sorted(name for name, *_ in listed), [f.stem for f in self.FILES])
+        for name, first, last in listed:
+            if name == "ent":
+                continue
+            grades = {int(g) for g in re.findall(r"^# (\d+)\.", (server.ROOT / "topics" / f"{name}.txt").read_text("utf-8"), re.M)}
+            self.assertEqual(grades, set(range(int(first), int(last) + 1)), name)
+
+    def test_only_topic_files_are_served(self):
+        web = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        threading.Thread(target=web.serve_forever, daemon=True).start()
+        self.addCleanup(web.server_close)
+        self.addCleanup(web.shutdown)
+        address = f"http://127.0.0.1:{web.server_port}/topics/"
+        with urllib.request.urlopen(address + "algebra.txt") as answer:
+            self.assertEqual(answer.read(), (server.ROOT / "topics" / "algebra.txt").read_bytes())
+        for name in ("none.txt", "../server.py", "..%2Fserver.py", ""):
+            with self.subTest(name=name), self.assertRaises(urllib.error.HTTPError) as error:
+                urllib.request.urlopen(address + name)
+            self.assertEqual(error.exception.code, 404)
+            error.exception.close()
 
 
 if __name__ == "__main__":
