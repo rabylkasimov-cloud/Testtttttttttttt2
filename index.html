@@ -78,7 +78,7 @@ a { color:inherit; }
 .scene b.name { display:block; font-size:17px; margin-bottom:4px; }
 .scene .line { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-top:1px solid var(--line); }
 .scene .line span + span { text-align:right; }
-.scene .bars { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; padding-top:12px; border-top:1px solid var(--line); }
+.scene .bars { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:12px; padding-top:12px; border-top:1px solid var(--line); }
 .scene .bars b { display:block; font-size:18px; }
 .scene .track i { width:0; }
 .scene.on .track i { width:var(--w); transition:width .73s .47s; }
@@ -201,6 +201,15 @@ const TEXT = {
     count: n => n + (n % 10 === 1 && n % 100 !== 11 ? ' день' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? ' дня' : ' дней'),
     examsGroup: 'Экзамены', grade9: '9 класс', grade10: '10 класс', grade11: '11 класс',
     factsTitle: 'Главное',
+    scenes: {
+      left: 'До первого экзамена',
+      exam9: [['Одна или две «2» на экзаменах', 'пересдача в школе'], ['«3» за четверти и «5» на экзамене', 'итог «4»']],
+      exam9bars: ['Оценки за четверти', 'Экзамен'],
+      exam10: [['Выпускные экзамены', 'нет'], ['Пропустили СОЧ по болезни', 'сдадите позже'], ['Из чего складывается оценка за четверть']],
+      exam10bars: ['СОЧ', 'СОР', 'Уроки'],
+      exam11: [['Предмет по выбору', 'решить до 1 марта'], ['Пробное ЕНТ', 'бесплатно'], ['Минимум баллов ЕНТ', 'из 140']],
+      exam11bars: ['Обычный вуз', 'Нац. вуз', 'Медицина'],
+    },
     examSource: 'Проверено 29 декабря 2026 года. Источники:',
     sources: { dates: 'приказ № 213-НҚ с датами экзаменов', school: 'правила экзаменов и оценок', ent: 'правила ЕНТ', entry: 'правила приёма в вузы', health: 'правила приёма в медицинские вузы' },
     exam9: {
@@ -238,7 +247,6 @@ const TEXT = {
         ['«Алтын белгі»', 'Нужны аттестат с отличием за 9 класс и «5» по всем предметам, а с 10 класса ещё и в каждой четверти.'],
         ['Подготовка к ЕНТ', 'Два профильных предмета зависят от специальности. Выберите их сейчас, чтобы хватило времени.', 'subjects', 'prepare', 'trial'],
       ],
-      scene: [['Казахский язык', 'в конце года'], ['СОЧ', '50% оценки'], ['СОР', '25% оценки'], ['Уроки', '25% оценки']],
     },
     exam11: {
       title: 'Экзамены в 11 классе',
@@ -285,7 +293,6 @@ const TEXT = {
         ['Сертификат', 'Действует до 31 декабря того года, когда сдали.'],
         ['Подготовка', '', 'prepare', 'trial'],
       ],
-      scene: '120 заданий, 4 часа',
     },
     links: { subjects: 'Предметы для специальностей', apply: 'Подать заявление', prepare: 'Темы и примеры заданий', trial: 'Бесплатное пробное ЕНТ' },
     holidayNow: 'Сейчас каникулы',
@@ -337,6 +344,15 @@ const TEXT = {
     count: n => n + ' күн',
     examsGroup: 'Емтихандар', grade9: '9-сынып', grade10: '10-сынып', grade11: '11-сынып',
     factsTitle: 'Ең маңыздысы',
+    scenes: {
+      left: 'Бірінші емтиханға дейін',
+      exam9: [['Емтихандардан бір немесе екі «2»', 'мектепте қайта тапсыру'], ['Тоқсандардан «3», емтиханнан «5»', 'қорытынды «4»']],
+      exam9bars: ['Тоқсандық бағалар', 'Емтихан'],
+      exam10: [['Бітіру емтихандары', 'жоқ'], ['Ауырып, ТЖБ өткізіп алсаңыз', 'кейін тапсырасыз'], ['Тоқсандық баға неден құралады']],
+      exam10bars: ['ТЖБ', 'БЖБ', 'Сабақ'],
+      exam11: [['Таңдау пәні', '1 наурызға дейін таңдау'], ['Байқау ҰБТ', 'тегін'], ['ҰБТ-ның ең төменгі балы', '140-тан']],
+      exam11bars: ['Қарапайым', 'Ұлттық', 'Медицина'],
+    },
     examSource: '2026 жылғы 29 желтоқсанда тексерілді. Дереккөздер:',
     sources: { dates: 'емтихан күндері көрсетілген № 213-НҚ бұйрық', school: 'емтихан мен бағалау қағидалары', ent: 'ҰБТ қағидалары', entry: 'жоғары оқу орындарына қабылдау қағидалары', health: 'медициналық оқу орындарына қабылдау қағидалары' },
     exam9: {
@@ -374,7 +390,6 @@ const TEXT = {
         ['«Алтын белгі»', '9-сыныптың үздік аттестаты және барлық пәннен «5» керек, ал 10-сыныптан бастап әр тоқсанда да «5» болуы тиіс.'],
         ['ҰБТ-ға дайындық', 'Екі бейіндік пән мамандыққа байланысты. Дайындалып үлгеру үшін оларды қазір таңдаңыз.', 'subjects', 'prepare', 'trial'],
       ],
-      scene: [['Қазақ тілі', 'жыл соңында'], ['ТЖБ', 'бағаның 50%-ы'], ['БЖБ', 'бағаның 25%-ы'], ['Сабақ', 'бағаның 25%-ы']],
     },
     exam11: {
       title: '11-сыныптағы емтихандар',
@@ -421,7 +436,6 @@ const TEXT = {
         ['Сертификат', 'Тест тапсырған жылдың 31 желтоқсанына дейін жарамды.'],
         ['Дайындық', '', 'prepare', 'trial'],
       ],
-      scene: '120 тапсырма, 4 сағат',
     },
     links: { subjects: 'Мамандықтар бойынша пәндер', apply: 'Өтініш беру', prepare: 'Тақырыптар мен тапсырма үлгілері', trial: 'Тегін байқау тестілеуі' },
     holidayNow: 'Қазір каникул уақыты',
@@ -596,23 +610,32 @@ function line(...parts) {
   e.append(...parts.map(p => el('span', '', p)));
   return e;
 }
-const examLines = (key, n) => EXAM_DATES[key].slice(0, n).map((iso, i) => line(longDate(iso), t[key].rows[i][0]));
+// Столбики: подпись, число крупно, заполнение в процентах.
+function bars(items) {
+  const box = el('div', 'bars');
+  box.append(...items.map(([name, big, width]) => {
+    const c = el('div', '', name), track = el('div', 'track'), fill = el('i');
+    fill.style.setProperty('--w', width + '%');
+    track.append(fill);
+    c.append(el('b', '', big), track);
+    return c;
+  }));
+  return box;
+}
+const percentBars = (names, values) => bars(names.map((name, i) => [name, values[i] + '%', values[i]]));
+const lines = pairs => pairs.map(p => line(...p));
+// Сколько дней осталось до первого экзамена; когда он прошёл или данных ещё нет, просто дата.
+function untilExam(iso) {
+  const n = data ? Math.round((day(iso) - day(data.now.slice(0, 10))) / 864e5) : 0;
+  return n > 0 ? t.count(n) : longDate(iso);
+}
 const SCENES = {
-  forecast() {
-    const bars = el('div', 'bars');
-    [['0–4', 98], ['0–9', 87], ['0–11', 45]].forEach(([g, n]) => {
-      const c = el('div', '', t.grades(g)), track = el('div', 'track'), fill = el('i');
-      fill.style.setProperty('--w', n + '%');
-      track.append(fill);
-      c.append(el('b', '', n + '%'), track);
-      bars.append(c);
-    });
-    return [line(t.days[1], '−19…−17 °C', '3…8 м/с'), line(t.days[2], '−32…−30 °C', '3…8 м/с'), bars];
-  },
+  forecast: () => [line(t.days[1], '−19…−17 °C', '3…8 м/с'), line(t.days[2], '−32…−30 °C', '3…8 м/с'),
+    percentBars(['0–4', '0–9', '0–11'].map(t.grades), [98, 87, 45])],
   holidays: () => (data ? data.calendar : []).filter(c => c[0] !== 'first').map(c => line(t.kinds[c[0]], calendarDays(c))),
-  exam9: () => examLines('exam9', 4),
-  exam10: () => t.exam10.scene.map(p => line(...p)),
-  exam11: () => [...examLines('exam11', 3), line(t.ent.title, t.ent.scene)],
+  exam9: () => [line(t.scenes.left, untilExam(EXAM_DATES.exam9[0])), ...lines(t.scenes.exam9), percentBars(t.scenes.exam9bars, [70, 30])],
+  exam10: () => [...lines(t.scenes.exam10), percentBars(t.scenes.exam10bars, [50, 25, 25])],
+  exam11: () => [...lines(t.scenes.exam11), bars([0, 1, 4].map((k, i) => [t.scenes.exam11bars[i], t.ent.scores[k][1], t.ent.scores[k][1] / 1.4]))],
   percent: () => t.how.slice(0, 3).map(s => line(s)),
 };
 let scene = 0, sceneTimer, switchTimer;
