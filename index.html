@@ -9,7 +9,16 @@
 @media (prefers-color-scheme: dark) { :root { --bg:#11181d; --card:#1a242b; --ink:#e8eef1; --dim:#9caeb8; --line:#2c3a43; --bar:#6db3da; --track:#2c3a43; --warn:#ff9d73; } }
 * { box-sizing: border-box; }
 body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 "Segoe UI", system-ui, sans-serif; }
-main { max-width:760px; margin:0 auto; padding:32px 16px 56px; }
+.layout { display:grid; grid-template-columns:240px minmax(0,1fr); min-height:100vh; }
+main { width:100%; max-width:792px; margin:0 auto; padding:32px 16px 56px; }
+.catalog { background:var(--card); border-right:1px solid var(--line); padding:32px 12px; }
+.catalog div { position:sticky; top:32px; }
+.catalog h2 { margin:0 0 12px; padding:0 12px; }
+.catalog a { display:block; padding:10px 12px; border-radius:8px; text-decoration:none; }
+.catalog a + a { margin-top:4px; }
+.catalog a:hover { background:var(--track); }
+.catalog a[aria-current] { background:var(--bar); color:var(--bg); }
+.catalog a:focus-visible { outline:2px solid var(--bar); outline-offset:2px; }
 h1 { font-size:30px; line-height:1.2; margin:0 0 4px; }
 h2 { font-size:20px; margin:36px 0 4px; }
 p { margin:0; }
@@ -34,10 +43,9 @@ p { margin:0; }
 .post .text { white-space:pre-line; overflow-wrap:anywhere; }
 .empty { padding:16px; }
 #demo { background:var(--warn); color:var(--bg); padding:8px 16px; text-align:center; }
-.how { margin-top:16px; font-size:14px; color:var(--dim); }
-.how h3 { margin:0; font-size:15px; color:var(--ink); }
-.how ul { margin:4px 0 0; padding-left:20px; }
-.how li { margin:4px 0; }
+#how { margin:16px 0 0; padding-left:20px; }
+#how li { margin:10px 0; }
+.more { margin-top:12px; font-size:14px; }
 a { color:inherit; }
 .langs { display:flex; justify-content:flex-end; gap:8px; margin-bottom:16px; }
 .langs button { font:inherit; font-size:14px; padding:8px 14px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); cursor:pointer; }
@@ -45,7 +53,16 @@ a { color:inherit; }
 .langs button:focus-visible { outline:2px solid var(--bar); outline-offset:2px; }
 #holiday { font-size:34px; font-weight:600; text-align:center; padding:22vh 0; }
 [hidden] { display:none !important; }
-@media (max-width:600px) {
+@media (max-width:1000px) { .layout { grid-template-columns:200px minmax(0,1fr); } }
+@media (max-width:720px) {
+  .layout { display:block; }
+  .catalog { border-right:0; border-bottom:1px solid var(--line); padding:12px 16px; }
+  .catalog div { position:static; display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
+  .catalog h2 { width:100%; margin:0 0 4px; padding:0; font-size:16px; }
+  .catalog a + a { margin-top:0; }
+  main { padding-top:20px; }
+}
+@media (max-width:600px), (min-width:721px) and (max-width:900px) {
   .weather .row { grid-template-columns:1fr auto auto; }
   .weather .desc { grid-column:1 / -1; }
   .weather .none { grid-column:1 / -1; }
@@ -57,11 +74,19 @@ a { color:inherit; }
 </head>
 <body>
 <div id="demo" data-t="demo" hidden></div>
+<div class="layout">
+<nav class="catalog" aria-labelledby="catalog-title"><div>
+  <h2 id="catalog-title" data-t="catalog"></h2>
+  <!-- Новая вкладка: ссылка здесь и <section data-page="имя"> ниже -->
+  <a href="#main" data-t="mainTab"></a>
+  <a href="#percent" data-t="howTitle"></a>
+</div></nav>
 <main>
   <div class="langs">
     <button type="button" data-lang="ru" lang="ru">Русский</button>
     <button type="button" data-lang="kk" lang="kk">Қазақша</button>
   </div>
+  <section data-page="main">
   <p id="holiday" data-t="holidayNow" hidden></p>
   <div id="content">
     <h1 data-t="title"></h1>
@@ -74,21 +99,25 @@ a { color:inherit; }
     <h2 data-t="chanceTitle"></h2>
     <p class="dim" data-t="chanceNote"></p>
     <div class="card chances" id="chances"><p class="empty" data-t="loading"></p></div>
-    <div class="how">
-      <h3 data-t="howTitle"></h3>
-      <ul id="how"></ul>
-    </div>
+    <p class="more"><a href="#percent" data-t="howTitle"></a></p>
 
     <h2 data-t="officialTitle"></h2>
     <p class="dim" id="posts-note"></p>
     <div id="official"><div class="card"><p class="empty" data-t="loading"></p></div></div>
   </div>
+  </section>
+  <section data-page="percent" hidden>
+    <h1 data-t="howTitle"></h1>
+    <ul id="how"></ul>
+  </section>
 </main>
+</div>
 <script>
 const TEXT = {
   ru: {
     tab: 'Прогноз отмены школы, Астана',
     demo: 'Демонстрация: погода и пост вымышленные',
+    catalog: 'Каталог', mainTab: 'Главная',
     holidayNow: 'Сейчас каникулы',
     title: 'Прогноз отмены школы',
     subtitle: 'Прогноз для Астаны на следующие дни, утро с 7:00 до 8:00',
@@ -127,6 +156,7 @@ const TEXT = {
   kk: {
     tab: 'Сабақ тоқтатылуының болжамы, Астана',
     demo: 'Үлгі: ауа райы мен жазба шынайы емес',
+    catalog: 'Каталог', mainTab: 'Басты бет',
     holidayNow: 'Қазір каникул уақыты',
     title: 'Сабақ тоқтатылуының болжамы',
     subtitle: 'Астанадағы алдағы күндердің болжамы, таңғы 7:00–8:00 аралығы',
@@ -255,6 +285,20 @@ document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click'
   setLang(b.dataset.lang);
   try { localStorage.setItem('lang', lang); } catch {}
 }));
+// Открытая вкладка хранится в адресе после #, поэтому работают «Назад» и обновление страницы.
+function showPage() {
+  const pages = [...document.querySelectorAll('[data-page]')];
+  const name = location.hash.slice(1);
+  const page = pages.find(e => e.dataset.page === name) || pages[0];
+  pages.forEach(e => { e.hidden = e !== page; });
+  document.querySelectorAll('.catalog a').forEach(a => {
+    if (a.hash === '#' + page.dataset.page) a.setAttribute('aria-current', 'page');
+    else a.removeAttribute('aria-current');
+  });
+  scrollTo(0, 0);
+}
+addEventListener('hashchange', showPage);
+showPage();
 let saved = null;
 try { saved = localStorage.getItem('lang'); } catch {}
 setLang(saved);
