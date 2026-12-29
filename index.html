@@ -12,10 +12,10 @@ body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.5 "Segoe UI
 .layout { display:grid; grid-template-columns:240px minmax(0,1fr); min-height:100vh; }
 main { width:100%; max-width:792px; margin:0 auto; padding:32px 16px 56px; }
 .catalog { background:var(--card); border-right:1px solid var(--line); padding:32px 12px; }
-.catalog div { position:sticky; top:32px; }
+.catalog > div { position:sticky; top:32px; }
 .catalog h2 { margin:0 0 12px; padding:0 12px; }
-.catalog a { display:block; padding:10px 12px; border-radius:8px; text-decoration:none; }
-.catalog a + a { margin-top:4px; }
+.catalog a { display:block; margin-top:4px; padding:10px 12px; border-radius:8px; text-decoration:none; }
+.catalog .group span { display:block; padding:12px 12px 0; color:var(--dim); font-size:14px; }
 .catalog a:hover { background:var(--track); }
 .catalog a[aria-current] { background:var(--bar); color:var(--bg); }
 .catalog a:focus-visible { outline:2px solid var(--bar); outline-offset:2px; }
@@ -31,6 +31,16 @@ p { margin:0; }
 .chances .row { grid-template-columns:130px 1fr 1fr 1fr; }
 .calendar .row { grid-template-columns:1fr auto; }
 .calendar .days { white-space:nowrap; }
+.exams .row { grid-template-columns:130px minmax(0,1fr) auto; align-items:start; }
+.scores .row { grid-template-columns:minmax(0,1fr) auto; }
+.exams small, .scores small { display:block; color:var(--dim); font-size:14px; }
+.exams b, .scores b { font-weight:600; }
+.scores .num { font-size:18px; font-weight:600; }
+.facts { margin:12px 0 0; }
+.facts .row { grid-template-columns:170px minmax(0,1fr); align-items:start; }
+.facts dt { font-weight:600; }
+.facts dd { margin:0; }
+.facts dd a { display:inline-block; margin-right:16px; }
 .day { font-weight:600; }
 .day small { display:block; font-weight:400; color:var(--dim); font-size:13px; }
 .temp { font-size:18px; font-weight:600; white-space:nowrap; }
@@ -57,32 +67,36 @@ a { color:inherit; }
 #holiday-main { margin-top:12px; font-size:20px; font-weight:600; }
 .show { position:relative; display:grid; grid-template-columns:170px minmax(0,1fr); margin-top:24px; background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; font-size:14px; user-select:none; pointer-events:none; }
 .show-nav { padding:16px 8px; background:var(--bg); border-right:1px solid var(--line); }
-.show-nav span { display:block; padding:8px 10px; border-radius:8px; transition:background .3s, color .3s; }
+.show-nav span { display:block; padding:8px 10px; border-radius:8px; transition:background .2s, color .2s; }
+.show-nav small { display:block; padding:6px 10px 0; color:var(--dim); font-size:12px; }
 .show-nav span.on { background:var(--bar); color:var(--bg); }
 .show-body { display:grid; padding:16px; }
 .scene { grid-area:1 / 1; visibility:hidden; }
 .scene.on { visibility:visible; }
 .scene > * { opacity:0; transform:translateY(12px); }
-.scene.on > * { opacity:1; transform:none; transition:opacity .45s, transform .45s; transition-delay:calc(var(--i) * 130ms); }
+.scene.on > * { opacity:1; transform:none; transition:opacity .3s, transform .3s; transition-delay:calc(var(--i) * 87ms); }
 .scene b.name { display:block; font-size:17px; margin-bottom:4px; }
 .scene .line { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-top:1px solid var(--line); }
+.scene .line span + span { text-align:right; }
 .scene .bars { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; padding-top:12px; border-top:1px solid var(--line); }
 .scene .bars b { display:block; font-size:18px; }
 .scene .track i { width:0; }
-.scene.on .track i { width:var(--w); transition:width 1.1s .7s; }
-.cursor { position:absolute; left:0; top:0; width:20px; height:20px; transition:transform .6s ease-in-out; }
+.scene.on .track i { width:var(--w); transition:width .73s .47s; }
+.cursor { position:absolute; left:0; top:0; width:20px; height:20px; transition:transform .4s ease-in-out; }
 @media (prefers-reduced-motion: reduce) { .show *, .scene.on > *, .scene.on .track i { transition:none; } .cursor { display:none; } }
 [hidden] { display:none !important; }
 @media (max-width:1000px) { .layout { grid-template-columns:200px minmax(0,1fr); } }
 @media (max-width:720px) {
   .layout { display:block; }
   .catalog { border-right:0; border-bottom:1px solid var(--line); padding:12px 16px; }
-  .catalog div { position:static; display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
+  .catalog > div { position:static; }
+  .catalog > div, .catalog .group { display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
+  .catalog a { margin-top:0; padding:8px; font-size:14px; }
+  .catalog .group span { padding:0 4px 0 8px; font-size:13px; }
   .catalog h2 { width:100%; margin:0 0 4px; padding:0; font-size:16px; }
-  .catalog a + a { margin-top:0; }
   main { padding-top:20px; }
   .show { grid-template-columns:minmax(0,1fr); }
-  .show-nav { display:flex; flex-wrap:wrap; gap:4px; padding:8px; border-right:0; border-bottom:1px solid var(--line); }
+  .show-nav { display:flex; flex-wrap:wrap; align-items:center; gap:4px; padding:8px; border-right:0; border-bottom:1px solid var(--line); }
 }
 @media (max-width:600px), (min-width:721px) and (max-width:900px) {
   .weather .row { grid-template-columns:1fr auto auto; }
@@ -91,6 +105,15 @@ a { color:inherit; }
   .chances .row { grid-template-columns:1fr 1fr 1fr; gap:4px 12px; }
   .pct { flex-direction:column; gap:0; font-size:14px; }
   .chances .day, .chances .none { grid-column:1 / -1; }
+}
+@media (max-width:600px) {
+  .exams .row { grid-template-columns:minmax(0,1fr) auto; }
+  .exams .row > :nth-child(2) { grid-area:2 / 1 / 3 / -1; }
+  .sessions .row { grid-template-columns:minmax(0,1fr); }
+  .exams .day small { display:inline; margin-left:8px; }
+  .facts .row { grid-template-columns:minmax(0,1fr); }
+  .show-nav small { padding-top:0; }
+  .show-nav span { padding:5px 8px; }
 }
 </style>
 </head>
@@ -103,6 +126,12 @@ a { color:inherit; }
   <a href="#main" data-t="mainTab"></a>
   <a href="#forecast" data-t="title"></a>
   <a href="#holidays" data-t="calendarTitle"></a>
+  <div class="group" role="group" aria-labelledby="exams-title">
+    <span id="exams-title" data-t="examsGroup"></span>
+    <a href="#exam9" data-t="grade9"></a>
+    <a href="#exam10" data-t="grade10"></a>
+    <a href="#exam11" data-t="grade11"></a>
+  </div>
   <a href="#percent" data-t="howTitle"></a>
 </div></nav>
 <main>
@@ -146,6 +175,10 @@ a { color:inherit; }
     <div class="card calendar" id="calendar"><p class="empty" data-t="loading"></p></div>
     <p class="dim more" data-t="summerNote"></p>
   </section>
+  <!-- Разделы про экзамены заполняет renderExams() -->
+  <section data-page="exam9" id="exam9-page" hidden></section>
+  <section data-page="exam10" id="exam10-page" hidden></section>
+  <section data-page="exam11" id="exam11-page" hidden></section>
   <section data-page="percent" hidden>
     <h1 data-t="howTitle"></h1>
     <ul id="how"></ul>
@@ -159,13 +192,102 @@ const TEXT = {
     demo: 'Демонстрация: погода и пост вымышленные',
     catalog: 'Каталог', mainTab: 'Главная',
     welcome: 'Сайт для казахстанских школьников Астаны :)',
-    showNote: 'Погода и проценты в анимации показаны для примера.',
+    showNote: 'Погода и шансы отмены в анимации показаны для примера.',
     calendarTitle: 'Календарь каникул',
     calendarSource: '2026–2027 учебный год. Даты из приказа Министерства просвещения РК от 29 июля 2026 года № 213-НҚ.',
     summerNote: 'Летние каникулы посчитаны сайтом: учебный год заканчивается 25 мая 2027 года, следующий обычно начинается 1 сентября. У 9 и 11 классов в июне ещё идут экзамены.',
     kinds: { autumn: 'Осенние каникулы', winter: 'Зимние каникулы', first: 'Дополнительные каникулы, только 1 классы', spring: 'Весенние каникулы', summer: 'Летние каникулы' },
     span: (a, b, y1, y2) => a + (y1 === y2 ? '' : ' ' + y1) + ' – ' + b + ' ' + y2,
     count: n => n + (n % 10 === 1 && n % 100 !== 11 ? ' день' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? ' дня' : ' дней'),
+    examsGroup: 'Экзамены', grade9: '9 класс', grade10: '10 класс', grade11: '11 класс',
+    factsTitle: 'Главное',
+    examSource: 'Проверено 29 декабря 2026 года. Источники:',
+    sources: { dates: 'приказ № 213-НҚ с датами экзаменов', school: 'правила экзаменов и оценок', ent: 'правила ЕНТ', entry: 'правила приёма в вузы', health: 'правила приёма в медицинские вузы' },
+    exam9: {
+      title: 'Экзамены в 9 классе',
+      lead: '4 письменных экзамена с 31 мая по 11 июня 2027 года. Начало в 9:00.',
+      rows: [
+        ['Математика (алгебра)', '3 часа', 'В физико-математических школах 4 часа'],
+        ['Предмет по выбору', '2 часа', 'Физика, химия, биология, география, геометрия, история Казахстана, всемирная история, литература, иностранный язык или информатика'],
+        ['Язык обучения, эссе', '2 часа', 'В школах с углублённой гуманитарной программой статья, рассказ или эссе'],
+        ['Второй язык и литература', '2 часа', 'В казахских классах русский язык и литература, в остальных казахский язык и литература'],
+      ],
+      facts: [
+        ['Итоговая оценка', '70% дают оценки за четверти, 30% экзамен. «3» во всех четвертях и «5» на экзамене дают «4».'],
+        ['Оценка за экзамен', '«3» ставят от 40% баллов, «4» примерно от 65%, «5» примерно от 85%.'],
+        ['«2» на экзамене', 'К следующему экзамену всё равно допустят. Одна или две «2»: пересдача в школе. Три и больше или «2» на пересдаче: повторный год.'],
+        ['Допуск', 'Годовую «2» по одному-двум предметам исправляют до экзаменов на дополнительном суммативном оценивании. Если не исправить или «2» по трём предметам и больше, к экзаменам не допустят и оставят на повторный год.'],
+        ['Не согласны с оценкой', 'Подайте апелляцию в школе до 13:00 следующего дня после объявления оценки. Укажите задание и объясните, в чём ошибка. Рассмотрят за 2 рабочих дня.'],
+        ['Заболели', 'Пропущенный экзамен сдают после выздоровления.'],
+        ['На экзамене', 'Бумагу выдаёт школа, черновик сдают вместе с работой. Не успели закончить: работу забирают как есть.'],
+        ['Подготовка', 'Темы каждого экзамена описаны в спецификации по предмету. Попросите её у учителя.'],
+        ['Аттестат с отличием', 'Нужны годовые и итоговые «5» по всем предметам с 5 по 9 класс.'],
+      ],
+    },
+    exam10: {
+      title: 'Экзамены в 10 классе',
+      lead: 'Выпускных экзаменов нет. В конце года сдают только казахский язык.',
+      when: 'Конец года',
+      rows: [['Казахский язык', 'письменно и устно', 'Слушание, говорение, чтение и письмо. В неказахских классах это предмет «Казахский язык и литература». День назначает школа.']],
+      facts: [
+        ['Итог по казахскому', '70% даёт годовая оценка, 30% экзамен.'],
+        ['Оценка за четверть', '50% СОЧ, 25% СОР, 25% работа на уроках. «3» ставят от 40%, «4» от 65%, «5» от 85%.'],
+        ['Оценка за год', 'Среднее четвертных оценок. Пересмотреть её нельзя.'],
+        ['Пропустили СОР или СОЧ', 'По уважительной причине (болезнь, олимпиада, непогода) сдают по отдельному графику. До этого оценку за четверть не ставят.'],
+        ['Переход в 11 класс', 'Нужны годовые оценки не ниже «3». «2» по одному-двум предметам исправляют на суммативном оценивании за год, последняя попытка до нового учебного года. «2» по трём предметам и больше: повторный год.'],
+        ['«Алтын белгі»', 'Нужны аттестат с отличием за 9 класс и «5» по всем предметам, а с 10 класса ещё и в каждой четверти.'],
+        ['Подготовка к ЕНТ', 'Два профильных предмета зависят от специальности. Выберите их сейчас, чтобы хватило времени.', 'subjects', 'prepare', 'trial'],
+      ],
+      scene: [['Казахский язык', 'в конце года'], ['СОЧ', '50% оценки'], ['СОР', '25% оценки'], ['Уроки', '25% оценки']],
+    },
+    exam11: {
+      title: 'Экзамены в 11 классе',
+      lead: '5 экзаменов с 1 по 17 июня 2027 года, письменные начинаются в 9:00. ЕНТ сдают отдельно, оно нужно для поступления в вуз.',
+      rows: [
+        ['История Казахстана', 'устно'],
+        ['Алгебра и начала анализа', '5 часов'],
+        ['Язык обучения', '3 часа'],
+        ['Предмет по выбору', 'письменно', 'Физика, химия, биология, география, геометрия, всемирная история, основы права, литература, иностранный язык или информатика'],
+        ['Второй язык и литература', 'письменно', 'В казахских классах русский язык и литература, в остальных казахский язык и литература'],
+      ],
+      facts: [
+        ['Предмет по выбору', 'Определитесь до 1 марта: к этому сроку школа отправляет списки в Национальный центр тестирования.'],
+        ['Итоговая оценка', '70% дают оценки за четверти, 30% экзамен. «3» во всех четвертях и «5» на экзамене дают «4».'],
+        ['Оценка за экзамен', '«3» ставят от 40% баллов, «4» примерно от 65%, «5» примерно от 85%.'],
+        ['«2» на экзамене', 'К следующему экзамену всё равно допустят. Одна или две «2»: пересдача в школе. Три и больше или «2» на пересдаче: справка вместо аттестата, сдать снова можно через год.'],
+        ['Допуск', 'Годовую «2» по одному-двум предметам исправляют до экзаменов на дополнительном суммативном оценивании. Если не исправить или «2» по трём предметам и больше, к экзаменам не допустят и выдадут справку вместо аттестата.'],
+        ['Не согласны с оценкой', 'На письменный экзамен можно подать апелляцию в школе до 13:00 следующего дня после объявления оценки. Укажите задание и объясните, в чём ошибка. Рассмотрят за 2 рабочих дня.'],
+        ['Заболели', 'Пропущенный экзамен сдают после выздоровления.'],
+        ['Подготовка', 'Темы каждого экзамена описаны в спецификации по предмету. Попросите её у учителя.'],
+        ['«Алтын белгі»', 'Нужны аттестат с отличием за 9 класс, годовые и итоговые «5» по всем предметам с 5 класса, четвертные «5» в 10–11 классах и все экзамены на «5».'],
+      ],
+    },
+    ent: {
+      title: 'ЕНТ-2027',
+      lead: '5 предметов, 120 заданий, 4 часа, максимум 140 баллов. Сдают по желанию.',
+      apply: 'Заявление: ', paid: 'платное обучение', grant: 'грант и платное обучение',
+      open: 'Сейчас принимают заявления', until: hour => ', до ' + hour,
+      datesNote: 'В мае–июле можно сдать 2 раза, в остальные сроки 1 раз. Сроки января объявил Национальный центр тестирования, остальные взяты из действующих правил и могут измениться.',
+      scoresTitle: 'Сколько баллов нужно',
+      scores: [
+        ['Обычный вуз', 50],
+        ['Национальный вуз', 65, 'Сельское хозяйство и ветеринария 50'],
+        ['Педагогика, право', 75],
+        ['Педиатрия, фармация, сестринское дело, медико-профилактическое дело, общественное здоровье', 80],
+        ['Медицина, стоматология', 90],
+      ],
+      scoresNote: 'Ещё нужно не меньше 5 баллов по истории Казахстана и каждому профильному предмету и не меньше 3 по грамотности чтения и математической грамотности. Это минимум, для гранта обычно нужно больше.',
+      facts: [
+        ['Предметы', 'История Казахстана (20 заданий), грамотность чтения (10), математическая грамотность (10) и два профильных (по 40). Для творческих специальностей: история Казахстана, грамотность чтения и два творческих экзамена в вузе.', 'subjects'],
+        ['Заявление', 'На app.testcenter.kz или в приложении UTO. Место, день и время выбираете сами: не берите дни школьных экзаменов. Оплатите 5 640 тенге в течение часа, иначе заявление удалят. В 2026 году основное ЕНТ (май–июль) для выпускников того же года было бесплатным.', 'apply'],
+        ['Что взять', 'Удостоверение личности, до 16 лет справку из школы. Телефон, смарт-часы, наушники, шпаргалки, бумагу и свой калькулятор нельзя: не допустят или отменят результат. Калькулятор и таблица Менделеева есть в программе.'],
+        ['Апелляция', 'Подают на том же компьютере в течение 30 минут после теста.'],
+        ['Сертификат', 'Действует до 31 декабря того года, когда сдали.'],
+        ['Подготовка', '', 'prepare', 'trial'],
+      ],
+      scene: '120 заданий, 4 часа',
+    },
+    links: { subjects: 'Предметы для специальностей', apply: 'Подать заявление', prepare: 'Темы и примеры заданий', trial: 'Бесплатное пробное ЕНТ' },
     holidayNow: 'Сейчас каникулы',
     title: 'Прогноз отмены школы',
     subtitle: 'Прогноз для Астаны на следующие дни, утро с 7:00 до 8:00',
@@ -206,13 +328,102 @@ const TEXT = {
     demo: 'Үлгі: ауа райы мен жазба шынайы емес',
     catalog: 'Каталог', mainTab: 'Басты бет',
     welcome: 'Астанадағы қазақстандық оқушыларға арналған сайт :)',
-    showNote: 'Анимациядағы ауа райы мен пайыздар тек мысал ретінде көрсетілген.',
+    showNote: 'Анимациядағы ауа райы мен сабақтың тоқтатылу ықтималдығы тек мысал ретінде көрсетілген.',
     calendarTitle: 'Каникул күнтізбесі',
     calendarSource: '2026–2027 оқу жылы. Күндер ҚР Оқу-ағарту министрлігінің 2026 жылғы 29 шілдедегі № 213-НҚ бұйрығынан алынды.',
     summerNote: 'Жазғы каникул күндерін сайт есептеді: оқу жылы 2027 жылғы 25 мамырда аяқталады, ал келесі оқу жылы әдетте 1 қыркүйекте басталады. 9 және 11-сынып оқушылары маусымда әлі емтихан тапсырады.',
     kinds: { autumn: 'Күзгі каникул', winter: 'Қысқы каникул', first: 'Қосымша каникул, тек 1-сыныптарға', spring: 'Көктемгі каникул', summer: 'Жазғы каникул' },
     span: (a, b, y1, y2) => y1 + ' жылғы ' + a + ' – ' + (y1 === y2 ? '' : y2 + ' жылғы ') + b,
     count: n => n + ' күн',
+    examsGroup: 'Емтихандар', grade9: '9-сынып', grade10: '10-сынып', grade11: '11-сынып',
+    factsTitle: 'Ең маңыздысы',
+    examSource: '2026 жылғы 29 желтоқсанда тексерілді. Дереккөздер:',
+    sources: { dates: 'емтихан күндері көрсетілген № 213-НҚ бұйрық', school: 'емтихан мен бағалау қағидалары', ent: 'ҰБТ қағидалары', entry: 'жоғары оқу орындарына қабылдау қағидалары', health: 'медициналық оқу орындарына қабылдау қағидалары' },
+    exam9: {
+      title: '9-сыныптағы емтихандар',
+      lead: '2027 жылғы 31 мамыр – 11 маусым аралығында 4 жазбаша емтихан өтеді. Сағат 9:00-де басталады.',
+      rows: [
+        ['Математика (алгебра)', '3 сағат', 'Физика-математика мектептерінде 4 сағат'],
+        ['Таңдау пәні', '2 сағат', 'Физика, химия, биология, география, геометрия, Қазақстан тарихы, дүниежүзі тарихы, әдебиет, шет тілі немесе информатика'],
+        ['Оқыту тілі, эссе', '2 сағат', 'Гуманитарлық пәндерді тереңдетіп оқытатын мектептерде мақала, әңгіме немесе эссе'],
+        ['Екінші тіл мен әдебиет', '2 сағат', 'Қазақ сыныптарында орыс тілі мен әдебиеті, басқа сыныптарда қазақ тілі мен әдебиеті'],
+      ],
+      facts: [
+        ['Қорытынды баға', '70%-ын тоқсандық бағалар, 30%-ын емтихан құрайды. Барлық тоқсаннан «3», ал емтиханнан «5» алсаңыз, қорытынды баға «4» болады.'],
+        ['Емтихан бағасы', '«3» балдың 40%-ынан, «4» шамамен 65%-ынан, «5» шамамен 85%-ынан бастап қойылады.'],
+        ['Емтиханнан «2» алсаңыз', 'Келесі емтиханға бәрібір жіберілесіз. Бір немесе екі «2» болса, мектепте қайта тапсырасыз. Үш және одан да көп «2» болса немесе қайта тапсырғанда «2» алсаңыз, қайта оқу жылына қаласыз.'],
+        ['Емтиханға жіберілу', 'Бір-екі пәннен жылдық баға «2» болса, емтихандарға дейін қосымша жиынтық бағалаудан өтесіз. Одан да «2» алсаңыз немесе үш және одан да көп пәннен «2» болса, емтиханға жіберілмейсіз және қайта оқу жылына қаласыз.'],
+        ['Бағамен келіспесеңіз', 'Баға жарияланғаннан кейін келесі күні сағат 13:00-ге дейін мектепке апелляция беріңіз. Тапсырманы көрсетіп, қатенің неде екенін түсіндіріңіз. Өтініш 2 жұмыс күні ішінде қаралады.'],
+        ['Ауырып қалсаңыз', 'Өткізіп алған емтиханды сауыққаннан кейін тапсырасыз.'],
+        ['Емтихан кезінде', 'Қағазды мектеп береді, қаралама жұмыспен бірге тапсырылады. Үлгермесеңіз, жұмыс аяқталмаған қалпында алынады.'],
+        ['Дайындық', 'Әр емтиханның тақырыптары пәннің спецификациясында жазылған. Оны мұғалімнен сұраңыз.'],
+        ['Үздік аттестат', '5-сыныптан 9-сыныпқа дейін барлық пәннен жылдық және қорытынды баға «5» болуы керек.'],
+      ],
+    },
+    exam10: {
+      title: '10-сыныптағы емтихандар',
+      lead: 'Бітіру емтихандары жоқ. Оқу жылының соңында тек қазақ тілінен емтихан тапсырылады.',
+      when: 'Жыл соңы',
+      rows: [['Қазақ тілі', 'жазбаша және ауызша', 'Тыңдалым, айтылым, оқылым және жазылым. Басқа тілде оқытатын сыныптарда бұл «Қазақ тілі мен әдебиеті» пәні. Күнін мектеп белгілейді.']],
+      facts: [
+        ['Қазақ тілінен қорытынды баға', '70%-ын жылдық баға, 30%-ын емтихан құрайды.'],
+        ['Тоқсандық баға', '50% ТЖБ, 25% БЖБ, 25% сабақтағы жұмыс. «3» 40%-дан, «4» 65%-дан, «5» 85%-дан бастап қойылады.'],
+        ['Жылдық баға', 'Тоқсандық бағалардың орташа мәні. Оны қайта қарауға болмайды.'],
+        ['БЖБ не ТЖБ өткізіп алсаңыз', 'Себебі дәлелді болса (ауру, олимпиада, қолайсыз ауа райы), жеке кесте бойынша тапсырасыз. Оған дейін тоқсандық баға қойылмайды.'],
+        ['11-сыныпқа көшу', 'Жылдық бағалар «3»-тен төмен болмауы керек. Бір-екі пәннен «2» алсаңыз, оны оқу жылы бойынша жиынтық бағалауда түзетесіз, соңғы мүмкіндік жаңа оқу жылы басталғанға дейін беріледі. Үш және одан да көп пәннен «2» болса, қайта оқу жылына қаласыз.'],
+        ['«Алтын белгі»', '9-сыныптың үздік аттестаты және барлық пәннен «5» керек, ал 10-сыныптан бастап әр тоқсанда да «5» болуы тиіс.'],
+        ['ҰБТ-ға дайындық', 'Екі бейіндік пән мамандыққа байланысты. Дайындалып үлгеру үшін оларды қазір таңдаңыз.', 'subjects', 'prepare', 'trial'],
+      ],
+      scene: [['Қазақ тілі', 'жыл соңында'], ['ТЖБ', 'бағаның 50%-ы'], ['БЖБ', 'бағаның 25%-ы'], ['Сабақ', 'бағаның 25%-ы']],
+    },
+    exam11: {
+      title: '11-сыныптағы емтихандар',
+      lead: '2027 жылғы 1–17 маусым аралығында 5 емтихан өтеді, жазбаша емтихандар сағат 9:00-де басталады. ҰБТ бөлек тапсырылады, ол жоғары оқу орнына түсу үшін керек.',
+      rows: [
+        ['Қазақстан тарихы', 'ауызша'],
+        ['Алгебра және анализ бастамалары', '5 сағат'],
+        ['Оқыту тілі', '3 сағат'],
+        ['Таңдау пәні', 'жазбаша', 'Физика, химия, биология, география, геометрия, дүниежүзі тарихы, құқық негіздері, әдебиет, шет тілі немесе информатика'],
+        ['Екінші тіл мен әдебиет', 'жазбаша', 'Қазақ сыныптарында орыс тілі мен әдебиеті, басқа сыныптарда қазақ тілі мен әдебиеті'],
+      ],
+      facts: [
+        ['Таңдау пәні', 'Пәнді 1 наурызға дейін таңдаңыз: мектеп тізімді осы мерзімге дейін Ұлттық тестілеу орталығына жібереді.'],
+        ['Қорытынды баға', '70%-ын тоқсандық бағалар, 30%-ын емтихан құрайды. Барлық тоқсаннан «3», ал емтиханнан «5» алсаңыз, қорытынды баға «4» болады.'],
+        ['Емтихан бағасы', '«3» балдың 40%-ынан, «4» шамамен 65%-ынан, «5» шамамен 85%-ынан бастап қойылады.'],
+        ['Емтиханнан «2» алсаңыз', 'Келесі емтиханға бәрібір жіберілесіз. Бір немесе екі «2» болса, мектепте қайта тапсырасыз. Үш және одан да көп «2» болса немесе қайта тапсырғанда «2» алсаңыз, аттестат орнына анықтама беріледі, бір жылдан кейін қайта тапсыруға болады.'],
+        ['Емтиханға жіберілу', 'Бір-екі пәннен жылдық баға «2» болса, емтихандарға дейін қосымша жиынтық бағалаудан өтесіз. Одан да «2» алсаңыз немесе үш және одан да көп пәннен «2» болса, емтиханға жіберілмейсіз және аттестат орнына анықтама аласыз.'],
+        ['Бағамен келіспесеңіз', 'Жазбаша емтихан бағасы жарияланғаннан кейін келесі күні сағат 13:00-ге дейін мектепке апелляция беріңіз. Тапсырманы көрсетіп, қатенің неде екенін түсіндіріңіз. Өтініш 2 жұмыс күні ішінде қаралады.'],
+        ['Ауырып қалсаңыз', 'Өткізіп алған емтиханды сауыққаннан кейін тапсырасыз.'],
+        ['Дайындық', 'Әр емтиханның тақырыптары пәннің спецификациясында жазылған. Оны мұғалімнен сұраңыз.'],
+        ['«Алтын белгі»', '9-сыныптың үздік аттестаты, 5-сыныптан бастап барлық пәннен жылдық және қорытынды «5», 10–11-сыныптарда тоқсандық «5» және барлық емтиханнан «5» керек.'],
+      ],
+    },
+    ent: {
+      title: 'ҰБТ-2027',
+      lead: '5 пән, 120 тапсырма, 4 сағат, ең жоғары балл 140. Тапсыру міндетті емес.',
+      apply: 'Өтініш: ', paid: 'ақылы оқу', grant: 'грант және ақылы оқу',
+      open: 'Өтініш қазір қабылданып жатыр', until: hour => ', сағат ' + hour + '-ге дейін',
+      datesNote: 'Мамыр–шілдеде 2 рет, қалған мерзімдерде 1 рет тапсыруға болады. Қаңтардағы мерзімді Ұлттық тестілеу орталығы жариялады, қалғандары қолданыстағы қағидалардан алынды және өзгеруі мүмкін.',
+      scoresTitle: 'Қанша балл керек',
+      scores: [
+        ['Қарапайым жоғары оқу орны', 50],
+        ['Ұлттық жоғары оқу орны', 65, 'Ауыл шаруашылығы мен ветеринария 50'],
+        ['Педагогика, құқық', 75],
+        ['Педиатрия, фармация, мейіргер ісі, медициналық-профилактикалық іс, қоғамдық денсаулық сақтау', 80],
+        ['Медицина, стоматология', 90],
+      ],
+      scoresNote: 'Сонымен қатар Қазақстан тарихы мен әр бейіндік пәннен кемінде 5 балл, оқу сауаттылығы мен математикалық сауаттылықтың әрқайсысынан кемінде 3 балл керек. Бұл ең төменгі шек, грантқа әдетте одан көп балл қажет.',
+      facts: [
+        ['Пәндер', 'Қазақстан тарихы (20 тапсырма), оқу сауаттылығы (10), математикалық сауаттылық (10) және екі бейіндік пән (әрқайсысы 40). Шығармашылық мамандықтарға: Қазақстан тарихы, оқу сауаттылығы және жоғары оқу орнындағы екі шығармашылық емтихан.', 'subjects'],
+        ['Өтініш', 'app.testcenter.kz сайтында немесе UTO қосымшасында беріледі. Орнын, күнін және уақытын өзіңіз таңдайсыз: мектеп емтихандары өтетін күндерді алмаңыз. 5 640 теңгені бір сағат ішінде төлеңіз, әйтпесе өтініш жойылады. 2026 жылы негізгі ҰБТ (мамыр–шілде) сол жылғы түлектер үшін тегін болды.', 'apply'],
+        ['Не алу керек', 'Жеке куәлік, 16 жасқа толмасаңыз, мектептен анықтама. Телефон, смарт-сағат, құлаққап, шпаргалка, қағаз және өз калькуляторыңызды алып кіруге болмайды: тестілеуге жіберілмейсіз немесе нәтижеңіз жойылады. Калькулятор мен Менделеев кестесі бағдарламада бар.'],
+        ['Апелляция', 'Тест аяқталғаннан кейін 30 минут ішінде сол компьютерден беріледі.'],
+        ['Сертификат', 'Тест тапсырған жылдың 31 желтоқсанына дейін жарамды.'],
+        ['Дайындық', '', 'prepare', 'trial'],
+      ],
+      scene: '120 тапсырма, 4 сағат',
+    },
+    links: { subjects: 'Мамандықтар бойынша пәндер', apply: 'Өтініш беру', prepare: 'Тақырыптар мен тапсырма үлгілері', trial: 'Тегін байқау тестілеуі' },
     holidayNow: 'Қазір каникул уақыты',
     title: 'Сабақ тоқтатылуының болжамы',
     subtitle: 'Астанадағы алдағы күндердің болжамы, таңғы 7:00–8:00 аралығы',
@@ -284,12 +495,108 @@ function note(id, source, verb) {
 const calendarSpan = ([, a, b]) => t.span(longDate(a), longDate(b), a.slice(0, 4), b.slice(0, 4));
 const calendarDays = ([, a, b]) => t.count(Math.round((day(b) - day(a)) / 864e5) + 1);
 
-// Анимация на главной: по кругу показывает вкладки каталога. Погода и проценты в ней выдуманы.
+// Экзамены. Даты из приказа № 213-НҚ, сроки ЕНТ из приказа № 204, их обновлять каждый год.
+const EXAM_DATES = {
+  exam9: ['2027-05-31', '2027-06-03', '2027-06-07', '2027-06-11'],
+  exam10: [null],
+  exam11: ['2027-06-01', '2027-06-04', '2027-06-09', '2027-06-14', '2027-06-17'],
+};
+const ENT = [ // приём заявлений, тестирование, идёт ли результат на грант
+  { apply: ['2026-12-20', '2026-12-30'], hour: '18:00', test: ['2027-01-10', '2027-02-10'] },
+  { apply: ['2027-02-15', '2027-02-25'], test: ['2027-03-01', '2027-04-06'] },
+  { apply: ['2027-04-10', '2027-04-25'], test: ['2027-05-10', '2027-07-10'], grant: true },
+  { apply: ['2027-07-25', '2027-08-05'], test: ['2027-08-10', '2027-08-20'] },
+];
+const adilet = doc => ({ ru: 'https://adilet.zan.kz/rus/docs/' + doc, kk: 'https://adilet.zan.kz/kaz/docs/' + doc });
+const testcenter = (ru, kk) => ({ ru: `https://testcenter.kz/?page_id=${ru}&lang=ru`, kk: `https://testcenter.kz/?page_id=${kk}` });
+const URLS = {
+  dates: adilet('G26HP000213'), school: adilet('V080005191_'), ent: adilet('V1700015173'), entry: adilet('V1800017650'), health: adilet('V2600040366'),
+  subjects: testcenter(15562, 23189), prepare: testcenter(15094, 23376),
+  trial: { ru: 'https://prob-ent.testcenter.kz/', kk: 'https://prob-ent.testcenter.kz/' },
+  apply: { ru: 'https://app.testcenter.kz/', kk: 'https://app.testcenter.kz/' },
+};
+function outLink(key, text) {
+  const a = el('a', '', text);
+  a.href = URLS[key][lang]; a.target = '_blank'; a.rel = 'noopener';
+  return a;
+}
+function twoLines(tag, text, small, cls = '') {
+  const e = el('div', cls);
+  e.append(el(tag, '', text));
+  if (small) e.append(el('small', '', small));
+  return e;
+}
+function factList(facts) {
+  const list = el('dl', 'card facts');
+  list.append(...facts.map(([name, text, ...links]) => {
+    const row = el('div', 'row'), dd = el('dd', '', text);
+    if (links.length) {
+      const box = el('div');
+      box.append(...links.map(k => outLink(k, t.links[k])));
+      dd.append(box);
+    }
+    row.append(el('dt', '', name), dd);
+    return row;
+  }));
+  return list;
+}
+function sourceLine(...keys) {
+  const e = el('p', 'dim more', t.examSource + ' ');
+  keys.forEach((k, i) => e.append(i ? ', ' : '', outLink(k, t.sources[k])));
+  e.append('.');
+  return e;
+}
+function examPage(key) {
+  const x = t[key], card = el('div', 'card exams');
+  card.append(...x.rows.map(([name, how, extra], i) => {
+    const row = el('div', 'row'), iso = EXAM_DATES[key][i];
+    const when = el('div', 'day', iso ? longDate(iso) : x.when);
+    if (iso) when.append(el('small', '', t.days[day(iso).getDay()]));
+    row.append(when, twoLines('b', name, extra), el('div', '', how));
+    return row;
+  }));
+  return [el('h1', '', x.title), el('p', 'dim', x.lead), card, el('h2', '', t.factsTitle), factList(x.facts)];
+}
+// Номер сессии ЕНТ, на которую сейчас принимают заявления, или -1.
+function openSession() {
+  if (!data) return -1;
+  const now = data.now.slice(0, 16);
+  return ENT.findIndex(s => now >= s.apply[0] && now < s.apply[1] + 'T' + (s.hour || '24:00'));
+}
+function entPart(open) {
+  const x = t.ent, dates = el('div', 'card scores sessions'), scores = el('div', 'card scores');
+  dates.append(...ENT.map((s, i) => {
+    const row = el('div', 'row');
+    const cell = twoLines('b', calendarSpan([0, ...s.test]), x.apply + calendarSpan([0, ...s.apply]) + (s.hour ? x.until(s.hour) : ''));
+    if (i === open) cell.append(el('div', 'warn', x.open));
+    row.append(cell, el('div', '', s.grant ? x.grant : x.paid));
+    return row;
+  }));
+  scores.append(...x.scores.map(([name, n, extra]) => {
+    const row = el('div', 'row');
+    row.append(twoLines('span', name, extra), el('div', 'num', n));
+    return row;
+  }));
+  return [el('h2', '', x.title), el('p', 'dim', x.lead), dates, el('p', 'dim more', x.datesNote),
+    el('h2', '', x.scoresTitle), scores, el('p', 'dim more', x.scoresNote), factList(x.facts)];
+}
+let examsShown = '';
+function renderExams() {
+  const open = openSession();
+  if (examsShown === lang + open) return; // не перерисовывать каждую минуту
+  examsShown = lang + open;
+  $('exam9-page').replaceChildren(...examPage('exam9'), sourceLine('dates', 'school'));
+  $('exam10-page').replaceChildren(...examPage('exam10'), sourceLine('school'));
+  $('exam11-page').replaceChildren(...examPage('exam11'), ...entPart(open), sourceLine('dates', 'school', 'ent', 'entry', 'health'));
+}
+
+// Анимация на главной: по кругу показывает вкладки каталога. Погода и шансы отмены в ней выдуманы.
 function line(...parts) {
   const e = el('div', 'line');
   e.append(...parts.map(p => el('span', '', p)));
   return e;
 }
+const examLines = (key, n) => EXAM_DATES[key].slice(0, n).map((iso, i) => line(longDate(iso), t[key].rows[i][0]));
 const SCENES = {
   forecast() {
     const bars = el('div', 'bars');
@@ -303,15 +610,21 @@ const SCENES = {
     return [line(t.days[1], '−19…−17 °C', '3…8 м/с'), line(t.days[2], '−32…−30 °C', '3…8 м/с'), bars];
   },
   holidays: () => (data ? data.calendar : []).filter(c => c[0] !== 'first').map(c => line(t.kinds[c[0]], calendarDays(c))),
+  exam9: () => examLines('exam9', 4),
+  exam10: () => t.exam10.scene.map(p => line(...p)),
+  exam11: () => [...examLines('exam11', 3), line(t.ent.title, t.ent.scene)],
   percent: () => t.how.slice(0, 3).map(s => line(s)),
 };
 let scene = 0, sceneTimer, switchTimer;
 function buildShow() {
   const links = [...document.querySelectorAll('.catalog a')].filter(a => SCENES[a.hash.slice(1)]);
-  $('show-nav').replaceChildren(...links.map(a => el('span', '', a.textContent)));
+  $('show-nav').replaceChildren(...links.flatMap(a => {
+    const item = el('span', '', a.textContent), title = a.previousElementSibling;
+    return title && title.id === 'exams-title' ? [el('small', '', t.examsGroup), item] : [item];
+  }));
   $('show-body').replaceChildren(...links.map(a => {
-    const box = el('div', 'scene');
-    box.append(el('b', 'name', a.textContent), ...SCENES[a.hash.slice(1)]());
+    const box = el('div', 'scene'), key = a.hash.slice(1);
+    box.append(el('b', 'name', t[key]?.title || a.textContent), ...SCENES[key]());
     [...box.children].forEach((e, i) => e.style.setProperty('--i', i));
     return box;
   }));
@@ -319,7 +632,7 @@ function buildShow() {
 }
 function playScene(n) {
   clearTimeout(sceneTimer); clearTimeout(switchTimer);
-  const tabs = [...$('show-nav').children];
+  const tabs = [...$('show-nav').querySelectorAll('span')];
   if (!tabs.length || !$('show-nav').offsetParent) return; // открыта другая вкладка
   scene = n % tabs.length;
   const tab = tabs[scene];
@@ -327,14 +640,15 @@ function playScene(n) {
   switchTimer = setTimeout(() => {
     tabs.forEach((e, i) => e.classList.toggle('on', i === scene));
     [...$('show-body').children].forEach((e, i) => e.classList.toggle('on', i === scene));
-  }, 600);
-  sceneTimer = setTimeout(() => playScene(scene + 1), 4600);
+  }, 400);
+  sceneTimer = setTimeout(() => playScene(scene + 1), 3067);
 }
 
 // Источник ещё ни разу не ответил: писать «информации нет» рано.
 const loading = source => !source.updated && !source.failed;
 function show(d) {
   $('demo').hidden = !d.demo;
+  renderExams();
   $('holiday-main').hidden = !d.holiday;
   $('calendar').replaceChildren(...d.calendar.map(c => {
     const row = el('div', 'row'), name = el('div', 'day', t.kinds[c[0]]);
@@ -392,6 +706,7 @@ function setLang(next) {
   document.querySelectorAll('[data-t]').forEach(e => { e.textContent = t[e.dataset.t]; });
   $('how').replaceChildren(...t.how.map(line => el('li', '', line)));
   document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === lang));
+  renderExams();
   if (data) show(data);
   buildShow();
 }
