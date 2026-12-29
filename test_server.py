@@ -64,6 +64,10 @@ class Topics(unittest.TestCase):
     FILES = sorted((server.ROOT / "topics").glob("*.txt"))
 
     def test_format(self):
+        def mark(row):  # какой это вид строки; у рисунка важно и имя
+            return row.split(" ", 1)[0] if row.startswith("%") else row[:2] if row[:2] in ("> ", "@ ", "! ", "? ", "=") else ""
+        pics = re.findall(r'<svg id="([\w-]+)"', (server.ROOT / "topics" / "pics.svg").read_text("utf-8"))
+        self.assertEqual(len(pics), len(set(pics)))
         for f in self.FILES:
             blocks = re.split(r"\n(?=##? )", f.read_bytes().decode("utf-8").rstrip("\n"))
             self.assertTrue(blocks[0].startswith("# "), f.name)
@@ -78,7 +82,16 @@ class Topics(unittest.TestCase):
                     self.assertEqual(rows.count("~"), 1)
                     ru, kk = rows[:rows.index("~")], rows[rows.index("~") + 1:]
                     self.assertTrue(ru and all(ru + kk))
-                    self.assertEqual([r.startswith("> ") for r in ru], [r.startswith("> ") for r in kk])
+                    self.assertEqual([mark(r) for r in ru], [mark(r) for r in kk])
+                    self.assertLessEqual(ru.count("="), 1)
+                    if "=" in ru:
+                        for row in ru[:ru.index("=")] + kk[:kk.index("=")]:
+                            self.assertEqual(row.count(" | "), row.startswith("? "), row)
+                            self.assertLessEqual(row.count(" // "), row.startswith("> "), row)
+                            if row.startswith("%"):
+                                self.assertIn(row.split(" ", 1)[0][1:], pics)
+                    self.assertEqual(block.count("[["), len(re.findall(r"\[\[[^\[\]\n]+?;;[^\[\]\n]+?\]\]", block)))
+                    self.assertEqual(block.count("**") % 2, 0)
                     self.assertNotRegex(block, r"[\^_]\{[^{}]*(\{|\n)")
                     self.assertNotRegex(block, r"[A-Za-z][А-яЁёӘ-ӿ]|[А-яЁёӘ-ӿ][A-Za-z]")
 
