@@ -192,6 +192,7 @@ def payload(demo=False):
         "demo": demo,
         "now": current.isoformat(timespec="minutes"),
         "holiday": core.is_holiday(today),
+        "calendar": core.CALENDAR,
         "week": core.build_week(fresh, today, current.hour),
         "forecast": {"updated": stamp(f["updated"]), "failed": f["failed"]},
         "official": core.official(p["value"], today),

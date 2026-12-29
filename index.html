@@ -29,6 +29,8 @@ p { margin:0; }
 .row + .row { border-top:1px solid var(--line); }
 .weather .row { grid-template-columns:130px 130px 100px 1fr; }
 .chances .row { grid-template-columns:130px 1fr 1fr 1fr; }
+.calendar .row { grid-template-columns:1fr auto; }
+.calendar .days { white-space:nowrap; }
 .day { font-weight:600; }
 .day small { display:block; font-weight:400; color:var(--dim); font-size:13px; }
 .temp { font-size:18px; font-weight:600; white-space:nowrap; }
@@ -79,6 +81,7 @@ a { color:inherit; }
   <h2 id="catalog-title" data-t="catalog"></h2>
   <!-- Новая вкладка: ссылка здесь и <section data-page="имя"> ниже -->
   <a href="#main" data-t="mainTab"></a>
+  <a href="#holidays" data-t="calendarTitle"></a>
   <a href="#percent" data-t="howTitle"></a>
 </div></nav>
 <main>
@@ -106,6 +109,12 @@ a { color:inherit; }
     <div id="official"><div class="card"><p class="empty" data-t="loading"></p></div></div>
   </div>
   </section>
+  <section data-page="holidays" hidden>
+    <h1 data-t="calendarTitle"></h1>
+    <p class="dim" data-t="calendarSource"></p>
+    <div class="card calendar" id="calendar"><p class="empty" data-t="loading"></p></div>
+    <p class="dim more" data-t="summerNote"></p>
+  </section>
   <section data-page="percent" hidden>
     <h1 data-t="howTitle"></h1>
     <ul id="how"></ul>
@@ -118,6 +127,12 @@ const TEXT = {
     tab: 'Прогноз отмены школы, Астана',
     demo: 'Демонстрация: погода и пост вымышленные',
     catalog: 'Каталог', mainTab: 'Главная',
+    calendarTitle: 'Календарь каникул',
+    calendarSource: '2026–2027 учебный год. Даты из приказа Министерства просвещения РК от 29 июля 2026 года № 213-НҚ.',
+    summerNote: 'Летние каникулы посчитаны сайтом: учебный год заканчивается 25 мая 2027 года, следующий обычно начинается 1 сентября. У 9 и 11 классов в июне ещё идут экзамены.',
+    kinds: { autumn: 'Осенние каникулы', winter: 'Зимние каникулы', first: 'Дополнительные каникулы, только 1 классы', spring: 'Весенние каникулы', summer: 'Летние каникулы' },
+    span: (a, b, y1, y2) => a + (y1 === y2 ? '' : ' ' + y1) + ' – ' + b + ' ' + y2,
+    count: n => n + (n % 10 === 1 && n % 100 !== 11 ? ' день' : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? ' дня' : ' дней'),
     holidayNow: 'Сейчас каникулы',
     title: 'Прогноз отмены школы',
     subtitle: 'Прогноз для Астаны на следующие дни, утро с 7:00 до 8:00',
@@ -157,6 +172,12 @@ const TEXT = {
     tab: 'Сабақ тоқтатылуының болжамы, Астана',
     demo: 'Үлгі: ауа райы мен жазба шынайы емес',
     catalog: 'Каталог', mainTab: 'Басты бет',
+    calendarTitle: 'Каникул күнтізбесі',
+    calendarSource: '2026–2027 оқу жылы. Күндер ҚР Оқу-ағарту министрлігінің 2026 жылғы 29 шілдедегі № 213-НҚ бұйрығынан алынды.',
+    summerNote: 'Жазғы каникул күндерін сайт есептеді: оқу жылы 2027 жылғы 25 мамырда аяқталады, ал келесі оқу жылы әдетте 1 қыркүйекте басталады. 9 және 11-сынып оқушылары маусымда әлі емтихан тапсырады.',
+    kinds: { autumn: 'Күзгі каникул', winter: 'Қысқы каникул', first: 'Қосымша каникул, тек 1-сыныптарға', spring: 'Көктемгі каникул', summer: 'Жазғы каникул' },
+    span: (a, b, y1, y2) => y1 + ' жылғы ' + a + ' – ' + (y1 === y2 ? '' : y2 + ' жылғы ') + b,
+    count: n => n + ' күн',
     holidayNow: 'Қазір каникул уақыты',
     title: 'Сабақ тоқтатылуының болжамы',
     subtitle: 'Астанадағы алдағы күндердің болжамы, таңғы 7:00–8:00 аралығы',
@@ -229,6 +250,12 @@ function note(id, source, verb) {
 const loading = source => !source.updated && !source.failed;
 function show(d) {
   $('demo').hidden = !d.demo;
+  $('calendar').replaceChildren(...d.calendar.map(([kind, a, b]) => {
+    const row = el('div', 'row'), name = el('div', 'day', t.kinds[kind]);
+    name.append(el('small', '', t.span(longDate(a), longDate(b), a.slice(0, 4), b.slice(0, 4))));
+    row.append(name, el('div', 'days', t.count(Math.round((day(b) - day(a)) / 864e5) + 1)));
+    return row;
+  }));
   $('holiday').hidden = !d.holiday;
   $('content').hidden = d.holiday;
   if (d.holiday) return;

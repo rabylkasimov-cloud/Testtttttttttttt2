@@ -65,6 +65,10 @@ class Holidays(unittest.TestCase):
                         "2027-05-25": False, "2027-05-26": True, "2027-09-01": False}.items():
             self.assertEqual(core.is_holiday(date.fromisoformat(d)), want, d)
 
+    def test_calendar_lengths(self):
+        days = {k: (date.fromisoformat(b) - date.fromisoformat(a)).days + 1 for k, a, b in core.CALENDAR}
+        self.assertEqual(days, {"autumn": 7, "winter": 14, "first": 7, "spring": 7, "summer": 98})
+
     def test_no_chances(self):
         f = {"temp": (-40, -38), "wind": (5, 9), "desc": ""}
         days = {f"2026-12-{d}": f for d in range(24, 30)}
